@@ -17,12 +17,14 @@ end
 local lockVerified = exists(cfg .. "/onyx/.lock-verified")
 
 -- Companion Quickshell config (bar, lock, widgets). Once the lock is verified it starts
--- locked, so the lock screen is the first thing on screen at every login.
+-- locked, so the lock screen is the first thing on screen at every login. Run under onyx-run,
+-- which logs every exit and relaunches (locked) if onyx dies, so a dead lock client no longer
+-- strands the session on Hyprland's "lockscreen died" screen.
 hl.on("hyprland.start", function()
     if lockVerified then
-        hl.exec_cmd("env ONYX_LOCK_ON_START=1 qs -c onyx")
+        hl.exec_cmd("env ONYX_LOCK_ON_START=1 " .. home .. "/.local/bin/onyx-run")
     else
-        hl.exec_cmd("qs -c onyx")
+        hl.exec_cmd(home .. "/.local/bin/onyx-run")
     end
 end)
 

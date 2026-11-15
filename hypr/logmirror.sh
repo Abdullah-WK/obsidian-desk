@@ -15,9 +15,9 @@ mark="$dir/.mirroring-$sig"
 : > "$mark"
 ln -sfn "hyprland-$stamp.log" "$dir/hyprland-current.log"
 ln -sfn "session-$stamp.log" "$dir/session-current.log"
-setsid -f tail -n +1 -F "$src" > "$dir/hyprland-$stamp.log" 2>/dev/null </dev/null
+setsid -f stdbuf -oL tail -n +1 -F "$src" > "$dir/hyprland-$stamp.log" 2>/dev/null </dev/null
 sess="$HOME/.local/share/sddm/wayland-session.log"
-[ -f "$sess" ] && setsid -f tail -n +1 -F "$sess" > "$dir/session-$stamp.log" 2>/dev/null </dev/null
+[ -f "$sess" ] && setsid -f stdbuf -oL tail -n +1 -F "$sess" > "$dir/session-$stamp.log" 2>/dev/null </dev/null
 # prune: keep the newest 6 of each
 for p in hyprland session; do
     ls -t "$dir"/$p-20*.log 2>/dev/null | tail -n +7 | xargs -r rm -f
