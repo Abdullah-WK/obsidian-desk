@@ -33,7 +33,9 @@ restarts=()
 lockflag="${ONYX_LOCK_ON_START:-}"
 while :; do
     started=$(date +%s)
-    ONYX_LOCK_ON_START="$lockflag" qs -c "$cfgname" 9>&- &
+    # stderr is kept: Qt prints its fatal Wayland error ("connection broke" / "protocol error")
+    # there and _exit()s, so it never reaches the Quickshell log.
+    ONYX_LOCK_ON_START="$lockflag" qs -c "$cfgname" 9>&- 2>"$state/stderr-current.log" &
     child=$!
     wait "$child"; rc=$?
     pid=$child; child=0
@@ -44,7 +46,9 @@ while :; do
     # keep this run's Quickshell log (the by-pid link may already be gone; fall back to newest onyx log)
     src=$(readlink -f "$rt/quickshell/by-pid/$pid" 2>/dev/null)
     [ -n "$src" ] && [ -f "$src/log.log" ] || src=$(grep -l "quickshell/$cfgname/shell.qml" "$rt"/quickshell/by-id/*/log.log 2>/dev/null | xargs -r ls -t | head -1 | xargs -r dirname)
-    [ -n "$src" ] && [ -f "$src/log.log" ] && cp "$src/log.log" "$state/logs/$(date +%F_%H%M%S)-pid$pid.log"
+    out="$state/logs/$(date +%F_%H%M%S)-pid$pid.log"
+    [ -n "$src" ] && [ -f "$src/log.log" ] && cp "$src/log.log" "$out"
+    { echo "--- stderr (last 80 lines) ---"; tail -n 80 "$state/stderr-current.log"; } >>"$out" 2>/dev/null
     ls -t "$state"/logs/*.log 2>/dev/null | tail -n +21 | xargs -r rm -f
 
     [ "$rc" -eq 0 ] && exit 0
