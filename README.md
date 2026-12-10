@@ -1,27 +1,23 @@
 <div align="center">
 
-<img src="docs/banner.png" width="880" alt="Obsidian desk">
+<img src="docs/smoke-desktop.jpg" width="880" alt="Smoke deck: poster clock, glass chips and three glass capsules on the bottom edge">
 
 <br>
 
-**A near-black, zero-chroma desktop for Arch Linux · Hyprland · Caelestia · Quickshell**
+**Smoke deck: a black-glass desktop for Arch Linux · Hyprland · Quickshell (with Caelestia underneath)**
 
-<sub>Everything is grey. Colour appears only when something is hot.</sub>
-
-<br><br>
-
-<img src="docs/hero.jpg" width="880" alt="Thunar and a foot terminal on the desk: hidden top bar, black sand wallpaper">
+<sub>Everything floats. The wallpaper glows through; the iridescent sweep marks what is focused.</sub>
 
 </div>
 
 <br>
 
-Obsidian desk keeps [Caelestia](https://github.com/caelestia-dots/shell) installed and untouched
-and configures it through `shell.json` and a custom colour scheme. Alongside it runs **onyx**, a
-companion [Quickshell](https://quickshell.org) config (`qs -c onyx`) that owns everything you
-look at all day: the hidden top bar with hover popouts, the full-screen lock, the session
-screen, the launcher, the wallpaper picker, notifications and the desktop widget column.
-Thunar, Firefox, the terminal and the boot splash are themed to match.
+Obsidian desk keeps [Caelestia](https://github.com/caelestia-dots/shell) installed (it still
+draws the wallpaper, runs the idle timer and provides its dashboard) and runs **onyx** beside
+it: a companion [Quickshell](https://quickshell.org) config (`qs -c onyx`) that owns everything
+you look at all day. Since December 2026 the look is **Smoke deck**: no top bar, three glass
+capsules on the bottom edge, a poster clock on the desktop, blur behind every shell surface,
+and a dark Tokyo Night palette for the terminal and apps.
 
 <br>
 
@@ -29,53 +25,43 @@ Thunar, Firefox, the terminal and the boot splash are themed to match.
 <table>
 <tr>
 <td align="center" width="50%">
-<img src="docs/launcher.jpg" alt="Launcher"><br>
-<sub><b>Launcher</b> · tap Super · apps, <code>&gt;</code> actions, <code>=</code> calculator</sub>
+<img src="docs/smoke-launcher.jpg" alt="Launcher"><br>
+<sub><b>Launcher</b> · tap Super · rises from the deck, best match next to the input</sub>
 </td>
 <td align="center" width="50%">
-<img src="docs/wallpaper.jpg" alt="Wallpaper picker"><br>
+<img src="docs/smoke-lock.jpg" alt="Lock screen"><br>
+<sub><b>Lock</b> · Super+L · one centred column over the wallpaper</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+<img src="docs/smoke-popout.jpg" alt="A hover menu above the deck"><br>
+<sub><b>Deck</b> · every item has a hover menu that opens upward</sub>
+</td>
+<td align="center" width="50%">
+<img src="docs/smoke-power.jpg" alt="Power menu"><br>
+<sub><b>Power menu</b> · Super+Esc · lock, sleep, log out, reboot, power off</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
+<img src="docs/smoke-files.jpg" alt="Thunar as dark Tokyo Night glass"><br>
+<sub><b>Apps</b> · dark Tokyo Night; the file manager and small tools are glass</sub>
+</td>
+<td align="center" width="50%">
+<img src="docs/smoke-picker.jpg" alt="Wallpaper picker"><br>
 <sub><b>Wallpaper picker</b> · Super+Shift+W · a strip of sheared thumbnails</sub>
 </td>
 </tr>
-<tr>
-<td align="center" width="50%">
-<img src="docs/notification.jpg" alt="Notification"><br>
-<sub><b>Notifications</b> · onyx is the daemon · popups under the bar, history on the lock</sub>
-</td>
-<td align="center" width="50%">
-<img src="docs/session.png" alt="Session screen"><br>
-<sub><b>Session screen</b> · Super+Esc · lock, sleep, log out, reboot, power off</sub>
-</td>
-</tr>
-<tr>
-<td align="center" width="50%">
-<img src="docs/desktop.jpg" alt="Empty desktop"><br>
-<sub><b>Desktop</b> · widget column: clock, system, vitals, pacman updates</sub>
-</td>
-<td align="center" width="50%">
-<img src="docs/terminal.jpg" alt="Terminal"><br>
-<sub><b>Terminal</b> · foot, fish, starship, fastfetch on open</sub>
-</td>
-</tr>
 </table>
-
-<br>
-
-<img src="docs/glyphs.png" width="880" alt="The five session glyphs, the lock glyph lit in Arch ice">
-
-<sub>Ring glyphs. Monochrome at rest; on hover or focus each action lights its own accent, and reboot and power off need a hold.</sub>
-
-<br><br>
-
-<img src="docs/palette.png" width="880" alt="Palette: eight swatches from near-black to ink plus Arch ice">
-
 </div>
 
 <br>
 
-Colours come from `~/.local/state/caelestia/scheme.json`, so `caelestia scheme set …` recolours
-the bar, lock, widgets, GTK, browser, terminal, btop and Hyprland together. Chroma is reserved
-for **Arch ice** `#8fb8d8` and the session glyph accents.
+The shell uses a fixed dark palette (`Scheme.glass`, on by default; set `"glass": false` in
+`~/.config/onyx/config.json` to follow `caelestia scheme` again). Apps follow
+`scheme/smoke-dark.txt`, applied by `scheme/apply-smoke.py`; the terminal palette is set by
+`terminal/tokyonight.py`. Neither changes with the wallpaper.
 
 ---
 
@@ -83,15 +69,17 @@ for **Arch ice** `#8fb8d8` and the session glyph accents.
 
 | Surface | |
 |---|---|
-| **Top bar** | 36 px, hidden above the edge until the top edge is touched (or pinned). Arch mark with an updates badge, workspaces, window title, now-playing, clock, tray, notifications, cpu/mem, wifi · bluetooth · audio, battery, power. Every item has a hover popout. |
-| **Lock** | `WlSessionLock` + PAM with fingerprint support. Dot field that reacts to the pointer, clock, weather, media, notification history, and the same ring glyphs as the session screen. |
-| **Session screen** | Full-screen lock-style surface: lock · sleep · log out · reboot · power off. Each action has its own accent; reboot and power off need a hold. |
-| **Launcher** | Tap Super. Apps, `>` actions, `=` calculator. Most-used apps float to the top. |
-| **Wallpaper picker** | A strip of sheared thumbnails driven by `caelestia wallpaper`. |
-| **Notifications** | onyx is the notification daemon: popups under the bar, actions as chips, DND, history in the bell popout and on the lock. |
-| **Widgets** | Clock, system, vitals and updates cards on the desktop. Click-through except the updates card. |
-| **Boot splash** | An Onyx Plymouth theme: near-black, Arch mark, hairline progress. |
-| **Apps** | Thunar (details view, hidden menubar, location entry), Firefox chrome, foot, fish, fzf, starship and btop all follow the live scheme. |
+| **Deck** | Three glass capsules on the bottom edge. Left: power (in the corner), battery, brightness, audio, bluetooth, wifi, cpu/mem, notifications, tray. Middle: Arch mark, workspaces (round chips with app icons; the active one is an iridescent pill), clock. Right: now playing and the focused window. Every item has a hover menu that opens upward. Unpinned, the deck hides below the edge. |
+| **Desktop** | The time as a poster in the top-left corner, with glass chips for cpu, memory and temperature, a now-playing card and a compact pacman updates card under it. |
+| **Lock** | `WlSessionLock` + PAM with fingerprint support. The wallpaper dimmed, one centred column: clock, date, weather and battery chips, now playing, and a password capsule with your picture. Unlocking dissolves into the desktop in about a quarter of a second. |
+| **Power menu** | The desktop dimmed and blurred with one glass sheet: lock · sleep · log out · reboot · power off. Each action has its own accent; reboot and power off need a hold. |
+| **Launcher** | Tap Super. A glass sheet rises from the deck with the list upside down, so the best match sits next to the input. Apps, `>` actions, `=` calculator. |
+| **Wallpaper picker** | A strip of sheared thumbnails over a blurred desktop, driven by `caelestia wallpaper`. |
+| **Notifications** | onyx is the notification daemon: glass cards at the top centre, actions as pills, DND, history in the bell menu. |
+| **Windows** | Blur 8×3, 22 px corners, soft shadow, 2 px iridescent gradient border on the focused window. |
+| **Terminal** | foot in Tokyo Night on a darker ground (`11121d`), 90 % opaque with blur behind it. |
+| **Apps** | Dark Tokyo Night for everything that follows `caelestia scheme` (GTK, Qt, Firefox chrome, btop). Thunar and a list of small utilities are glass through a Hyprland opacity rule. |
+| **Boot splash** | An Onyx Plymouth theme: near-black, Arch mark, hairline progress (not yet restyled). |
 
 ## Keys
 
@@ -164,7 +152,8 @@ Once verified, onyx starts locked, so the lock screen is the first frame of ever
 | Key | |
 |---|---|
 | `reducedMotion` | zero-duration animations everywhere |
-| `barPinned` | bar always visible and reserving its 36 px (default) or hidden above the edge |
+| `barPinned` | deck always visible and reserving its strip on the bottom edge (default) or hidden below the edge |
+| `glass` | fixed black-glass palette for the shell (default `true`); `false` follows `caelestia scheme` |
 | `updatesIntervalMin` · `updatesOnBattery` | update check cadence |
 | `wallpaper.{dir,shown,height,shear,keepOpen}` | picker |
 | `widgetsEnabled` · `widgets.{clock,system,vitals,updates}` | desktop cards |
@@ -212,14 +201,17 @@ companion lock is engaged. There is no watchdog: if a shell dies, run this.
   cannot cover them when the shell restarts.
 - Game mode (Caelestia) hides the bar, hot zone and widgets. The state is read on start, on
   `configreloaded` and on each hot-zone contact. Nothing polls.
-- The lock's dot field paints its slow wave once into a canvas one period wider than the
-  screen and slides it in whole grid steps. At rest nothing is repainted.
+- Glass is a translucent fill in QML plus a Hyprland layer rule (`blur`, `ignore_alpha = 0.5`)
+  for the onyx layers; no QML effects run on always-visible surfaces. The lock has no compositor
+  blur behind it, so it uses a stronger tint over its own copy of the wallpaper.
+- GTK 3 windows without client-side decorations have no alpha channel, so Thunar's glass is a
+  Hyprland opacity rule (`glass_apps` in `hypr/obsidian.lua`), not CSS.
 - Colour roles are exposed as `Scheme.fgSurface` instead of `onSurface`: a QML property that
   starts with `on` plus a capital letter is parsed as a signal handler.
 - onyx locks on login only on the first load of the process. A hot reload (any file edit under
   the config dir) carries a `PersistentProperties` flag across and leaves the session alone.
-- `~/.config/foot/foot.ini` is also set to alpha 1.0 on this machine. It is a dots-owned file,
-  so `caelestia update` may reset it.
+- `~/.config/foot/foot.ini` carries the Tokyo Night colours and alpha 0.90. It is a dots-owned
+  file, so `caelestia update` may reset it; `python3 terminal/tokyonight.py` puts them back.
 
 <br>
 

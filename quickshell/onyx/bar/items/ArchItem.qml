@@ -10,26 +10,27 @@ import qs.services
 BarItem {
     id: root
 
-    align: "left"
+    align: "center"
+    orb: true
     popout: ArchPopout {
         host: root.host
     }
     onActivated: Quickshell.execDetached(["qs", "-c", "onyx", "ipc", "call", "launcher", "toggle"])
 
     Item {
-        width: 20
-        height: 20
+        width: 16
+        height: 16
         anchors.verticalCenter: parent.verticalCenter
 
         ArchGlyph {
-            size: 20
+            size: 16
             iridescent: true
         }
         // pending updates badge
         Rectangle {
             visible: Updates.count > 0
-            x: 14
-            y: -2
+            x: 13
+            y: -4
             width: 7
             height: 7
             radius: 3.5

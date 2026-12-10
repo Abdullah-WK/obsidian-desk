@@ -11,7 +11,7 @@ Column {
 
     required property var host
 
-    width: 226
+    width: 250
     spacing: 10
 
     Component.onCompleted: SysStats.fast++
@@ -32,7 +32,7 @@ Column {
         Ink {
             mono: true
             text: parent.label
-            size: 11
+            size: 12
             color: Scheme.fgSurfaceVariant
             width: 34
             anchors.verticalCenter: parent.verticalCenter
@@ -47,7 +47,7 @@ Column {
         Ink {
             mono: true
             text: parent.display
-            size: 11
+            size: 12
             color: Scheme.fgSurface
             horizontalAlignment: Text.AlignRight
             width: 42

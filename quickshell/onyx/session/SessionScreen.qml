@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
-// Full-screen session screen in the lock's language: dot field, vignette, a row of ring glyphs
-// (lock · sleep · log out · reboot · power off). Super+Esc / Ctrl+Alt+Del toggle it; Esc closes.
+// Power menu: the desktop dimmed and blurred, and one glass sheet in the middle with a row of
+// ring glyphs (lock · sleep · log out · reboot · power off). Super+Esc / Ctrl+Alt+Del toggle it; Esc closes.
 // Keys: ←/→ Tab/Shift+Tab move, Enter/Space activates (hold on reboot/off), letters l s o r p.
 import QtQuick
 import Quickshell
@@ -163,7 +163,13 @@ Scope {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Scheme.background
+                    // a dark veil: the desktop shows blurred behind it (onyx-session layer rule
+                    // blurs anything at least half opaque)
+                    color: Qt.rgba(0.02, 0.02, 0.05, 0.56)
+
+                    TapHandler {
+                        onTapped: root.hide()
+                    }
                 }
 
                 Item {
@@ -171,42 +177,35 @@ Scope {
                     anchors.fill: parent
                     transformOrigin: Item.Center
 
-                    DotField {
+                    // stand-in for the old dot field (the glyphs still report hover to it)
+                    Item {
                         id: dots
-                        anchors.fill: parent
-                        running: root.open && !root.closing
-                        opacity: 0
-
-                        HoverHandler {
-                            onPointChanged: dots.pointerMoved(point.position.x, point.position.y)
-                            onHoveredChanged: if (!hovered) dots.pointerLeft()
-                        }
+                        property bool glyphHover: false
                     }
 
-                    // tag + identity, top left
-                    Column {
-                        x: parent.width * 0.05
-                        y: parent.width * 0.05
-                        spacing: surface.px(10)
+                    // the sheet: one glass panel holding the five actions
+                    Glass {
+                        id: sheet
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: -surface.px(8)
+                        width: row.width + surface.px(112)
+                        height: row.height + surface.px(132)
+                        radius: surface.px(44)
+
+                        IriRing {
+                            radius: sheet.radius
+                            opacity: 0.8
+                        }
+                        // swallow clicks so they do not reach the veil
+                        TapHandler {}
 
                         Ink {
-                            mono: true
-                            text: "SESSION"
-                            size: surface.px(11)
-                            font.weight: 500
-                            tracking: 0.4
-                            color: Scheme.outline
-                        }
-                        Rectangle {
-                            width: surface.px(34)
-                            height: 1
-                            color: Scheme.outlineVariant
-                        }
-                        Ink {
-                            mono: true
-                            text: SysInfo.userHost + "  ·  up " + SysInfo.uptime
-                            size: surface.px(12)
+                            text: SysInfo.userHost + "  ·  up " + SysInfo.uptime + "  ·  esc to go back"
+                            size: surface.px(12.5)
                             color: Scheme.fgSurfaceVariant
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: surface.px(24)
                         }
                     }
 
@@ -215,8 +214,8 @@ Scope {
                         id: row
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: -surface.px(20)
-                        spacing: surface.px(56)
+                        anchors.verticalCenterOffset: -surface.px(24)
+                        spacing: surface.px(40)
 
                         component Entry: Column {
                             id: entry
@@ -235,18 +234,17 @@ Scope {
                                 label: entry.hint
                                 hold: entry.hold
                                 accent: entry.accent
-                                size: surface.px(96)
-                                iconSize: surface.px(40)
+                                size: surface.px(84)
+                                iconSize: surface.px(34)
                                 scaleF: surface.s
                                 onHotChanged: dots.glyphHover = hot
                                 onActivated: entry.action()
                             }
                             Ink {
-                                mono: true
                                 text: entry.label
-                                size: surface.px(12)
-                                tracking: 0.08
-                                color: g.hot ? Scheme.fgSurface : Scheme.outline
+                                size: surface.px(13)
+                                font.weight: g.hot ? 600 : 400
+                                color: g.hot ? Scheme.fgSurface : Scheme.fgSurfaceVariant
                                 anchors.horizontalCenter: parent.horizontalCenter
 
                                 Behavior on color {
@@ -260,7 +258,7 @@ Scope {
                         Entry {
                             id: gLockEntry
                             icon: "lock"
-                            label: "lock"
+                            label: "Lock"
                             hint: "L"
                             accent: Scheme.glyphLock
                             action: () => {
@@ -271,7 +269,7 @@ Scope {
                         Entry {
                             id: gSleepEntry
                             icon: "bedtime"
-                            label: "sleep"
+                            label: "Sleep"
                             hint: "S"
                             accent: Scheme.glyphSleep
                             action: () => root.run(["systemctl", "suspend"])
@@ -279,7 +277,7 @@ Scope {
                         Entry {
                             id: gLogoutEntry
                             icon: "logout"
-                            label: "log out"
+                            label: "Log out"
                             hint: "O"
                             accent: Scheme.glyphLogout
                             action: () => root.run(Config.logoutCommand)
@@ -287,7 +285,7 @@ Scope {
                         Entry {
                             id: gRebootEntry
                             icon: "cached"
-                            label: "reboot"
+                            label: "Reboot"
                             hint: "R · hold"
                             accent: Scheme.glyphReboot
                             hold: true
@@ -296,7 +294,7 @@ Scope {
                         Entry {
                             id: gOffEntry
                             icon: "power_settings_new"
-                            label: "power off"
+                            label: "Power off"
                             hint: "P · hold"
                             accent: Scheme.glyphPower
                             hold: true
@@ -310,23 +308,6 @@ Scope {
                     readonly property Item gLogout: gLogoutEntry.glyph
                     readonly property Item gReboot: gRebootEntry.glyph
                     readonly property Item gOff: gOffEntry.glyph
-
-                    Ink {
-                        mono: true
-                        text: "esc · back"
-                        size: surface.px(10)
-                        tracking: 0.06
-                        color: Scheme.outline
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: parent.width * 0.026
-                    }
-                    ArchGlyph {
-                        size: surface.px(18)
-                        color: Scheme.outlineVariant
-                        x: parent.width - parent.width * 0.02 - width
-                        y: parent.height - parent.width * 0.02 - height
-                    }
                 }
 
                 // ids used by the key handler
@@ -342,7 +323,7 @@ Scope {
                         target: dots
                         property: "opacity"
                         to: 1
-                        duration: Theme.d(600)
+                        duration: Theme.d(200)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Theme.decel
                     }
@@ -350,7 +331,7 @@ Scope {
                         target: content
                         property: "opacity"
                         to: 1
-                        duration: Theme.d(360)
+                        duration: Theme.d(220)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Theme.decel
                     }

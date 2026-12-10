@@ -1,6 +1,7 @@
-// 28 × 16 switch: track outlineVariant → primary, 12 px knob.
+// 36 × 20 switch: a quiet chip track that fills with the iridescent sweep when on; 14 px knob.
 import QtQuick
 import qs
+import qs.components
 
 Rectangle {
     id: root
@@ -8,25 +9,22 @@ Rectangle {
     property bool checked: false
     signal toggled
 
-    width: 28
-    height: 16
-    radius: 8
-    color: checked ? Scheme.primary : Scheme.surfaceContainerHighest
-    border.width: 1
-    border.color: checked ? Scheme.primary : Scheme.outlineVariant
+    width: 36
+    height: 20
+    radius: 10
+    color: Scheme.chipHi
+    gradient: checked ? sweep : null
 
-    Behavior on color {
-        ColorAnimation {
-            duration: Theme.colour
-        }
+    Sweep {
+        id: sweep
     }
 
     Rectangle {
-        x: root.checked ? root.width - width - 2 : 2
+        x: root.checked ? root.width - width - 3 : 3
         anchors.verticalCenter: parent.verticalCenter
-        width: 12
-        height: 12
-        radius: 6
+        width: 14
+        height: 14
+        radius: 7
         color: root.checked ? Scheme.fgPrimary : Scheme.fgSurfaceVariant
 
         Behavior on x {

@@ -17,7 +17,8 @@ Scope {
 
     readonly property int r: Theme.rScreen
     readonly property bool barStrip: Runtime.barPinned && !GameMode.enabled
-    readonly property int top: barStrip ? Theme.barHeight : 0
+    // the deck floats on the bottom edge, so there is no strip to tuck the top pair under
+    readonly property int top: 0
 
     PanelWindow {
         screen: root.screen

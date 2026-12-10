@@ -1,6 +1,10 @@
 pragma ComponentBehavior: Bound
-// Full-screen lock surface (§6.4): three columns on a dot field, clock that assembles on
-// lock, sweep + iris on unlock, hover glyph row. Sizes scale with width (s = width / 1536).
+// Lock surface, Smoke deck: the current wallpaper dimmed and everything in one centred column:
+// the clock, the date, a row of chips (weather, battery, waiting notifications), now playing,
+// then the password capsule (the user's picture is its orb); the action glyphs sit centred on
+// the bottom edge. No compositor blur exists on a session-lock surface, so glass here is the
+// stronger tint. Sizes scale with width (s = width / 1920). The previous three-column lock is
+// kept in _LockSurfaceClassic.qml (not installed).
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
@@ -18,24 +22,22 @@ FocusScope {
     required property var state
     property var screen: null
 
-    readonly property real s: width / 1536
-    readonly property bool narrow: width < 700
-    readonly property real pad: width * 0.05
-    readonly property real gap: width * 0.03
-    readonly property real colUnit: (width - 2 * pad - 2 * gap) / 3.2
-    readonly property real sideW: colUnit
-    readonly property real centreW: narrow ? width - 2 * pad : colUnit * 1.2
-    readonly property real centreX: narrow ? pad : pad + sideW + gap
-    readonly property real rightX: centreX + centreW + gap
-    readonly property bool use24h: Config.lockUse24h === null ? !Qt.locale().timeFormat(Locale.ShortFormat).toLowerCase().includes("ap") : Config.lockUse24h
+    readonly property real s: width / 1920
+    // 24 h like the deck and the desktop poster unless lock.use24h is set to false in config.json
+    readonly property bool use24h: Config.lockUse24h !== false
+    readonly property string timeText: {
+        if (use24h)
+            return Qt.formatTime(clock.date, "HH:mm");
+        const h = clock.date.getHours();
+        return (((h + 11) % 12) + 1) + ":" + Qt.formatTime(clock.date, "mm");
+    }
     readonly property bool typing: state.typing
     readonly property bool unlocking: state.unlocking
     property bool idle: false
     property bool glyphHover: false
-    property bool irisOn: false
-    // continuous motions (avatar ring, scan line, pulses) advance on one 30 fps timer instead of
-    // per-frame animations, so the surface is not redrawn at the display rate while at rest
+    // the fingerprint glyph's pulse advances on a 30 fps timer, only while the sensor is waiting
     property real t: 0
+    property string wallPath: ""
 
     function px(v: real): real {
         return v * s;
@@ -45,10 +47,6 @@ FocusScope {
         if (idle)
             idle = false;
         idleT.restart();
-    }
-
-    function fmtThousands(n: int): string {
-        return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
     }
 
     focus: true
@@ -61,15 +59,11 @@ FocusScope {
 
     Component.onCompleted: {
         forceActiveFocus();
-        SysStats.fast++;
-        openAnim.start();
+        playOpen();
     }
-    Component.onDestruction: SysStats.fast--
 
-    onUnlockingChanged: if (unlocking) {
-        openAnim.stop();
-        closeAnim.start();
-    }
+    onUnlockingChanged: if (unlocking)
+        closeAnim.start()
 
     Connections {
         target: root.state
@@ -82,7 +76,7 @@ FocusScope {
         id: tick
         interval: 33
         repeat: true
-        running: !root.idle && !root.unlocking && !Config.reducedMotion && root.visible
+        running: root.state.fprintWaiting && !root.idle && !root.unlocking && !Config.reducedMotion && root.visible
         onTriggered: root.t += 0.033
     }
 
@@ -99,34 +93,34 @@ FocusScope {
     }
 
     HoverHandler {
-        id: pointer
-        onPointChanged: {
-            dots.pointerMoved(point.position.x, point.position.y);
-            root.wake();
-        }
-        onHoveredChanged: if (!hovered) dots.pointerLeft()
+        onPointChanged: root.wake()
     }
 
-    // ---- entrance block -----------------------------------------------------------
+    FileView {
+        path: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/caelestia/wallpaper/path.txt`
+        printErrors: false
+        onLoaded: root.wallPath = text().trim()
+    }
+
+    // ---- data -------------------------------------------------------------------------
+    readonly property UPowerDevice battery: UPower.displayDevice
+    readonly property bool hasBattery: battery ? battery.isLaptopBattery : false
+    readonly property real battPct: battery?.percentage ?? 0
+    readonly property bool charging: battery ? (battery.state === UPowerDeviceState.Charging || battery.state === UPowerDeviceState.FullyCharged) : false
+    readonly property bool lowBattery: battPct < 0.15 && !charging
+    readonly property MprisPlayer player: Mpris.players.values.find(p => p.isPlaying) ?? null
+    readonly property int waiting: Config.lockHideNotifs ? 0 : Notifs.list.length
+
+    // ---- entrance block: fades in while sliding to its place ------------------------------
     component Block: Item {
         id: blk
-        property real fromX: 0
         property real fromY: 24
         property int delay: 0
         property int dur: 500
-        property real dx: fromX
         property real dy: fromY
-        default property alias content: inner.data
-        implicitWidth: inner.childrenRect.width
-        implicitHeight: inner.childrenRect.height
         opacity: 0
         transform: Translate {
-            x: blk.dx
             y: blk.dy
-        }
-        Item {
-            id: inner
-            anchors.fill: parent
         }
         function play(): void {
             anim.restart();
@@ -147,14 +141,6 @@ FocusScope {
                 }
                 NumberAnimation {
                     target: blk
-                    property: "dx"
-                    to: 0
-                    duration: Theme.d(blk.dur)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.decel
-                }
-                NumberAnimation {
-                    target: blk
                     property: "dy"
                     to: 0
                     duration: Theme.d(blk.dur)
@@ -165,18 +151,124 @@ FocusScope {
         }
     }
 
-    component Key: Ink {
-        mono: true
-        size: root.px(12)
-        color: Scheme.outline
-        width: root.px(44)
+    component Chip: Rectangle {
+        id: chip
+        property string icon: ""
+        property string value: ""
+        property string label: ""
+        property bool hot: false
+
+        width: chipRow.implicitWidth + root.px(40)
+        height: root.px(68)
+        radius: root.px(20)
+        color: Scheme.glassStrong
+        border.width: 1
+        border.color: Scheme.hair
+
+        Row {
+            id: chipRow
+            x: root.px(20)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: root.px(12)
+
+            Icon {
+                visible: chip.icon !== ""
+                text: chip.icon
+                size: root.px(26)
+                color: chip.hot ? Scheme.error : Scheme.fgSurface
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Column {
+                spacing: -1
+                anchors.verticalCenter: parent.verticalCenter
+                Ink {
+                    text: chip.value
+                    size: root.px(24)
+                    font.family: Theme.display
+                    font.weight: 600
+                    font.features: ({ "tnum": 1 })
+                    tracking: -0.01
+                    color: chip.hot ? Scheme.error : Scheme.fgSurface
+                }
+                Ink {
+                    text: chip.label
+                    size: root.px(13)
+                    color: Scheme.fgSurfaceVariant
+                }
+            }
+        }
     }
 
-    // ---- background ---------------------------------------------------------------
-    Rectangle {
+    // ---- background: wallpaper, dimmed, with the poster's corner wash -------------------------
+    // One item so the whole backdrop can dissolve on unlock: Hyprland keeps drawing the desktop
+    // under a lock surface (misc:session_lock_xray), so fading this out reveals the session.
+    Item {
+        id: backdrop
         anchors.fill: parent
-        color: Scheme.background
-        visible: !root.irisOn
+
+        Rectangle {
+            anchors.fill: parent
+            color: Scheme.background
+        }
+        Image {
+            anchors.fill: parent
+            source: root.wallPath !== "" ? "file://" + root.wallPath : ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize: Qt.size(Math.max(1, root.width), Math.max(1, root.height))
+            opacity: status === Image.Ready ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.d(300)
+                }
+            }
+        }
+        Item {
+            id: shade
+            anchors.fill: parent
+
+            Rectangle {
+                anchors.fill: parent
+                color: Qt.rgba(0, 0, 0, 0.42)
+            }
+            // soft dark pool behind the centred column so it reads on bright wallpapers
+            Shape {
+                x: root.width / 2 - root.px(900)
+                y: root.height * 0.42 - root.px(900) * 0.62
+                width: root.px(1800)
+                height: root.px(1800)
+                transform: Scale {
+                    yScale: 0.62
+                }
+                ShapePath {
+                    strokeWidth: -1
+                    fillGradient: RadialGradient {
+                        centerX: root.px(900)
+                        centerY: root.px(900)
+                        focalX: root.px(900)
+                        focalY: root.px(900)
+                        centerRadius: root.px(900)
+                        GradientStop {
+                            position: 0
+                            color: Qt.rgba(0, 0, 0, 0.42)
+                        }
+                        GradientStop {
+                            position: 0.6
+                            color: Qt.rgba(0, 0, 0, 0.2)
+                        }
+                        GradientStop {
+                            position: 1
+                            color: Qt.rgba(0, 0, 0, 0)
+                        }
+                    }
+                    PathRectangle {
+                        width: root.px(1800)
+                        height: root.px(1800)
+                    }
+                }
+            }
+        }
     }
 
     Item {
@@ -184,717 +276,207 @@ FocusScope {
         anchors.fill: parent
         transformOrigin: Item.Center
 
-        DotField {
-            id: dots
-            anchors.fill: parent
-            visible: Config.lockDotField
-            opacity: 0
-            idle: root.idle
-            glyphHover: root.glyphHover
-            running: !root.unlocking
-        }
+        // ---- the centred column ---------------------------------------------------------
+        Block {
+            id: timeBlock
+            x: Math.round((root.width - width) / 2)
+            y: root.px(168)
+            width: timeRow.implicitWidth
+            height: timeRow.implicitHeight
 
-        // ---- left column --------------------------------------------------------
-        Column {
-            id: leftCol
-            x: root.pad
-            y: root.pad
-            width: root.sideW
-            spacing: root.width * 0.024
-            visible: !root.narrow
-            opacity: root.idle ? 0.4 : 1
+            Row {
+                id: timeRow
+                spacing: root.px(14)
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.d(200)
+                Text {
+                    text: root.timeText
+                    font.family: Theme.display
+                    font.pixelSize: root.px(190)
+                    font.weight: 700
+                    font.letterSpacing: root.px(-9)
+                    font.features: ({ "tnum": 1 })
+                    color: Scheme.fgSurface
+                }
+                Text {
+                    visible: !root.use24h
+                    text: clock.date.getHours() < 12 ? "am" : "pm"
+                    font.family: Theme.display
+                    font.pixelSize: root.px(44)
+                    font.weight: 300
+                    color: "#c9c6c1"
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: root.px(40)
                 }
             }
+        }
+        Block {
+            id: dayBlock
+            delay: 100
+            x: Math.round((root.width - width) / 2)
+            y: root.px(392)
+            width: dayText.implicitWidth
+            height: dayText.implicitHeight
 
-            Block {
-                id: weatherBlock
-                fromX: -22
-                fromY: 0
-                delay: 220
-                visible: Config.lockShowWeather && Weather.ready
-                width: parent.width
-                height: visible ? implicitHeight : 0
+            Text {
+                id: dayText
+                text: Qt.formatDate(clock.date, "dddd d MMMM")
+                font.family: Theme.display
+                font.pixelSize: root.px(34)
+                font.weight: 300
+                font.letterSpacing: root.px(-0.5)
+                color: "#dedbd6"
+            }
+        }
 
-                Column {
-                    spacing: root.px(4)
+        Block {
+            id: chipsBlock
+            delay: 200
+            x: Math.round((root.width - width) / 2)
+            y: root.px(474)
+            width: chipsCol.implicitWidth
+            height: chipsCol.implicitHeight
+
+            Column {
+                id: chipsCol
+                spacing: root.px(10)
+                opacity: root.typing ? 0.45 : 1
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.d(200)
+                    }
+                }
+
+                Row {
+                    spacing: root.px(8)
+                    anchors.horizontalCenter: parent.horizontalCenter
+
+                    Chip {
+                        visible: Config.lockShowWeather && Weather.ready
+                        icon: Weather.icon
+                        value: Weather.temp + "°"
+                        label: Weather.condition
+                    }
+                    Chip {
+                        visible: root.hasBattery
+                        icon: root.charging ? "battery_charging_full" : root.lowBattery ? "battery_alert" : "battery_full"
+                        value: Math.round(root.battPct * 100) + "%"
+                        label: root.charging ? "charging" : "on battery"
+                        hot: root.lowBattery
+                    }
+                    Chip {
+                        visible: root.waiting > 0
+                        icon: "notifications"
+                        value: root.waiting
+                        label: root.waiting === 1 ? "notification" : "notifications"
+                    }
+                }
+
+                Rectangle {
+                    visible: Config.lockShowMedia && root.player !== null
+                    width: root.px(392)
+                    height: root.px(68)
+                    radius: root.px(22)
+                    color: Scheme.glassStrong
+                    border.width: 1
+                    border.color: Scheme.hair
+                    anchors.horizontalCenter: parent.horizontalCenter
+
+                    ClippingRectangle {
+                        x: root.px(12)
+                        width: root.px(44)
+                        height: width
+                        radius: root.px(12)
+                        color: Scheme.chip
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Image {
+                            anchors.fill: parent
+                            source: root.player?.trackArtUrl ?? ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            sourceSize: Qt.size(88, 88)
+                        }
+                    }
                     Ink {
-                        text: Weather.condition
+                        x: root.px(70)
+                        y: root.px(13)
+                        width: parent.width - root.px(120)
+                        text: root.player?.trackTitle || "Untitled"
+                        size: root.px(14.5)
+                        font.weight: 600
+                    }
+                    Ink {
+                        x: root.px(70)
+                        y: root.px(34)
+                        width: parent.width - root.px(120)
+                        text: root.player?.trackArtist || ""
                         size: root.px(13)
                         color: Scheme.fgSurfaceVariant
                     }
-                    Row {
-                        spacing: root.px(9)
-                        Ink {
-                            mono: true
-                            text: Weather.temp + "°"
-                            size: root.px(64)
-                            font.weight: 200
-                            tracking: -0.04
-                            lineHeight: 0.95
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Icon {
-                            text: Weather.icon
-                            size: root.px(36)
-                            weight: 300
-                            color: Scheme.fgSurfaceVariant
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                    }
-                    Ink {
-                        mono: true
-                        text: `feels ${Weather.feels}° · high ${Weather.high}° · low ${Weather.low}°`
-                        size: root.px(11)
-                        color: Scheme.outline
-                    }
-                }
-            }
-
-            Block {
-                id: fetchBlock
-                fromX: -22
-                fromY: 0
-                delay: 300
-                width: parent.width
-
-                Row {
-                    spacing: root.px(18)
-                    ArchGlyph {
-                        size: root.px(56)
-                        y: root.px(4)
-                    }
-                    Column {
-                        spacing: root.px(3)
-                        Ink {
-                            mono: true
-                            text: SysInfo.userHost
-                            size: root.px(12)
-                            font.weight: 500
-                            color: Scheme.fgSurface
-                        }
-                        Repeater {
-                            model: [["wm", "hyprland " + SysInfo.wmVersion], ["up", SysInfo.uptime], ["pkgs", root.fmtThousands(SysInfo.pkgs)], ["batt", (root.charging ? "(+) " : "") + Math.round(root.battPct * 100) + "%"]]
-                            Row {
-                                required property var modelData
-                                Key {
-                                    text: parent.modelData[0]
-                                }
-                                Ink {
-                                    mono: true
-                                    text: parent.modelData[1]
-                                    size: root.px(12)
-                                    color: Scheme.fgSurfaceVariant
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Block {
-                id: swatchBlock
-                fromX: -22
-                fromY: 0
-                delay: 380
-                width: parent.width
-
-                Row {
-                    spacing: root.px(7)
-                    Repeater {
-                        // the scheme's own ramp, so the row follows a dynamic wallpaper scheme
-                        model: [Scheme.surfaceContainerHigh, Scheme.outlineVariant, Scheme.primaryContainer, Scheme.outline, Scheme.fgSurfaceVariant, Scheme.primary, Scheme.archIce]
-                        Rectangle {
-                            required property color modelData
-                            width: root.px(16)
-                            height: root.px(16)
-                            radius: 3
-                            color: modelData
-                            border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, 0.06)
-                        }
-                    }
-                }
-            }
-
-            Block {
-                id: mediaBlock
-                fromX: -22
-                fromY: 0
-                delay: 460
-                width: parent.width
-
-                readonly property MprisPlayer player: Mpris.players.values.find(p => p.isPlaying) ?? (Mpris.players.values.length > 0 ? Mpris.players.values[0] : null)
-                readonly property bool has: player !== null
-                // only while a player exists; otherwise the column is weather · fetch · swatches
-                visible: Config.lockShowMedia && has
-                height: visible ? implicitHeight : 0
-
-                Timer {
-                    running: mediaBlock.has && mediaBlock.player.isPlaying && !root.idle
-                    interval: 1000
-                    repeat: true
-                    onTriggered: mediaBlock.player.positionChanged()
-                }
-
-                Column {
-                    spacing: root.px(7)
-                    Ink {
-                        text: mediaBlock.has ? (mediaBlock.player.trackTitle || "Untitled") : "Nothing playing"
-                        size: root.px(14)
-                        font.weight: 500
+                    Icon {
+                        anchors.right: parent.right
+                        anchors.rightMargin: root.px(16)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.player?.isPlaying ? "pause" : "play_arrow"
+                        size: root.px(24)
+                        fill: 1
                         color: Scheme.fgSurface
-                        width: leftCol.width
-                    }
-                    Ink {
-                        mono: true
-                        text: mediaBlock.has ? `${mediaBlock.player.trackArtist || "unknown"} · ${(mediaBlock.player.identity || "player").toLowerCase()}` : "mpris · idle"
-                        size: root.px(11)
-                        color: Scheme.outline
-                        width: leftCol.width
-                    }
-                    Rectangle {
-                        width: leftCol.width * 0.6
-                        height: 1
-                        color: Scheme.outlineVariant
-                        Rectangle {
-                            height: 1
-                            width: mediaBlock.has && mediaBlock.player.length > 0 ? parent.width * Math.min(1, mediaBlock.player.position / mediaBlock.player.length) : 0
-                            color: Scheme.fgSurfaceVariant
-                        }
-                    }
-                    Row {
-                        spacing: root.px(6)
-                        Repeater {
-                            model: [["skip_previous", () => mediaBlock.player?.previous()], [mediaBlock.has && mediaBlock.player.isPlaying ? "pause" : "play_arrow", () => mediaBlock.player?.togglePlaying()], ["skip_next", () => mediaBlock.player?.next()]]
-                            Rectangle {
-                                id: ctl
-                                required property var modelData
-                                width: root.px(30)
-                                height: root.px(30)
-                                radius: 4
-                                color: ctlHover.hovered && mediaBlock.has ? Scheme.surfaceContainer : "transparent"
-                                border.width: 1
-                                border.color: Scheme.outlineVariant
-                                Icon {
-                                    anchors.centerIn: parent
-                                    text: ctl.modelData[0]
-                                    size: root.px(15)
-                                    color: mediaBlock.has ? Scheme.fgSurfaceVariant : Scheme.outlineVariant
-                                }
-                                HoverHandler {
-                                    id: ctlHover
-                                }
-                                TapHandler {
-                                    enabled: mediaBlock.has
-                                    onTapped: ctl.modelData[1]()
-                                }
-                            }
+
+                        TapHandler {
+                            onTapped: root.player?.togglePlaying()
                         }
                     }
                 }
             }
         }
 
-        // ---- centre column ------------------------------------------------------
-        Item {
-            id: centre
-            x: root.centreX
-            width: root.centreW
-            height: root.height - root.width * 0.06
+        // password capsule: directly under the column, wherever it ends
+        Block {
+            id: fieldBlock
+            delay: 280
+            x: Math.round((root.width - width) / 2)
+            y: chipsBlock.y + Math.max(root.px(68), chipsBlock.height) + root.px(64)
+            width: field.implicitWidth
+            height: field.implicitHeight
 
-            Column {
-                id: centreCol
-                anchors.centerIn: parent
-                spacing: 0
+            PasswordField {
+                id: field
+                state: root.state
+                s: root.s
+            }
+        }
+        Block {
+            id: userBlock
+            delay: 320
+            fromY: 12
+            x: Math.round((root.width - width) / 2)
+            y: fieldBlock.y + fieldBlock.height + root.px(14)
+            width: userText.implicitWidth
+            height: userText.implicitHeight
 
-                Block {
-                    id: tagBlock
-                    fromY: 0
-                    delay: 100
-                    dur: 400
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: tagText.implicitWidth
-                    height: tagText.implicitHeight + root.px(12) + 1
-
-                    Ink {
-                        id: tagText
-                        mono: true
-                        text: "LOCKED"
-                        size: root.px(11)
-                        font.weight: 500
-                        tracking: 0.4
-                        color: Scheme.outline
-                        leftPadding: 0.4 * root.px(11)
-                    }
-                    Rectangle {
-                        id: tagLine
-                        width: 0
-                        height: 1
-                        color: Scheme.outlineVariant
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: tagText.implicitHeight + root.px(12)
-                    }
-                }
-
-                Item {
-                    width: 1
-                    height: root.px(15)
-                }
-
-                Block {
-                    id: dateBlock
-                    delay: 160
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    Ink {
-                        text: Qt.formatDate(clock.date, "dddd · d MMMM")
-                        size: root.px(15)
-                        tracking: 0.02
-                        color: Scheme.fgSurfaceVariant
-                    }
-                }
-
-                Item {
-                    width: 1
-                    height: root.px(3)
-                }
-
-                Row {
-                    id: clockRow
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: root.px(9)
-                    opacity: root.idle ? 0.6 : 1
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Theme.d(200)
-                        }
-                    }
-
-                    Block {
-                        id: hoursBlock
-                        delay: 200
-                        dur: 600
-                        Ink {
-                            id: hoursText
-                            mono: true
-                            text: Qt.formatTime(clock.date, root.use24h ? "HH" : "hh")
-                            size: root.px(176)
-                            font.weight: 200
-                            tracking: -0.06
-                            lineHeight: 0.9
-                            color: Scheme.fgSurface
-                        }
-                    }
-
-                    Item {
-                        width: Math.max(minutesText.implicitWidth, meridiemText.implicitWidth)
-                        height: hoursBlock.height
-
-                        Block {
-                            id: minutesBlock
-                            delay: 280
-                            dur: 600
-                            y: root.px(24)
-                            Ink {
-                                id: minutesText
-                                mono: true
-                                text: Qt.formatTime(clock.date, "mm")
-                                size: root.px(86)
-                                font.weight: 200
-                                tracking: -0.05
-                                lineHeight: 0.95
-                                color: Scheme.fgSurface
-                            }
-                        }
-                        Block {
-                            id: meridiemBlock
-                            delay: 340
-                            dur: 600
-                            visible: !root.use24h
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: root.px(46)
-                            Ink {
-                                id: meridiemText
-                                mono: true
-                                text: Qt.formatTime(clock.date, "ap")
-                                size: root.px(30)
-                                font.weight: 300
-                                tracking: 0.02
-                                color: Scheme.fgSurfaceVariant
-                            }
-                        }
-                    }
-                }
-
-                Item {
-                    width: 1
-                    height: root.px(34)
-                }
-
-                Block {
-                    id: avatarBlock
-                    delay: 400
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: root.px(80)
-                    height: root.px(80)
-
-                    Item {
-                        id: avatar
-                        width: root.px(80)
-                        height: root.px(80)
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: Scheme.surfaceContainer
-                        }
-                        Ink {
-                            anchors.centerIn: parent
-                            mono: true
-                            text: SysInfo.user.charAt(0).toLowerCase()
-                            size: root.px(30)
-                            font.weight: 300
-                            color: Scheme.fgSurface
-                            visible: face.status !== Image.Ready
-                        }
-                        Image {
-                            id: face
-                            anchors.fill: parent
-                            source: `file://${Quickshell.env("HOME")}/.face`
-                            fillMode: Image.PreserveAspectCrop
-                            sourceSize: Qt.size(160, 160)
-                            visible: false
-                            layer.enabled: true
-                            layer.smooth: true
-                        }
-                        Shape {
-                            anchors.fill: parent
-                            visible: face.status === Image.Ready
-                            preferredRendererType: Shape.CurveRenderer
-                            ShapePath {
-                                strokeWidth: -1
-                                fillItem: face
-                                PathAngleArc {
-                                    centerX: avatar.width / 2
-                                    centerY: avatar.height / 2
-                                    radiusX: avatar.width / 2
-                                    radiusY: avatar.height / 2
-                                    sweepAngle: 360
-                                }
-                            }
-                        }
-                        // static ring at −4 px
-                        Shape {
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            preferredRendererType: Shape.CurveRenderer
-                            ShapePath {
-                                strokeColor: Scheme.outlineVariant
-                                strokeWidth: 1
-                                fillColor: "transparent"
-                                PathAngleArc {
-                                    centerX: avatar.width / 2 + 4
-                                    centerY: avatar.height / 2 + 4
-                                    radiusX: avatar.width / 2 + 4
-                                    radiusY: avatar.height / 2 + 4
-                                    sweepAngle: 360
-                                }
-                            }
-                        }
-                        // rotating top arc, once per 6 s
-                        Shape {
-                            id: sweepRing
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            preferredRendererType: Shape.CurveRenderer
-                            ShapePath {
-                                strokeColor: Scheme.fgSurfaceVariant
-                                strokeWidth: 1
-                                fillColor: "transparent"
-                                capStyle: ShapePath.FlatCap
-                                PathAngleArc {
-                                    centerX: avatar.width / 2 + 4
-                                    centerY: avatar.height / 2 + 4
-                                    radiusX: avatar.width / 2 + 4
-                                    radiusY: avatar.height / 2 + 4
-                                    startAngle: -135
-                                    sweepAngle: 90
-                                }
-                            }
-                            rotation: (root.t / 6) * 360 % 360
-                        }
-                    }
-                }
-
-                Item {
-                    width: 1
-                    height: root.px(25)
-                }
-
-                Block {
-                    id: fieldBlock
-                    delay: 460
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: field.implicitWidth
-                    height: field.implicitHeight
-
-                    PasswordField {
-                        id: field
-                        state: root.state
-                        s: root.s
-                    }
-                }
+            Ink {
+                id: userText
+                text: Quickshell.env("USER") ?? ""
+                size: root.px(13)
+                color: Scheme.fgSurfaceVariant
+                opacity: root.typing ? 0.45 : 1
             }
         }
 
-        // ---- right column -------------------------------------------------------
-        Column {
-            id: rightCol
-            x: root.rightX
-            y: root.pad
-            width: root.sideW
-            spacing: root.width * 0.024
-            visible: !root.narrow
-            opacity: root.idle ? 0.4 : 1
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.d(200)
-                }
-            }
-
-            Block {
-                id: tilesBlock
-                fromX: 22
-                fromY: 0
-                delay: 220
-                width: parent.width
-                height: tiles.implicitHeight
-
-                Row {
-                    id: tiles
-                    anchors.right: parent.right
-                    spacing: root.px(10)
-
-                    component Tile: Rectangle {
-                        id: tile
-                        required property string icon
-                        required property string key
-                        required property real value
-                        required property string display
-                        property color barColor: value > 0.85 ? Scheme.error : Scheme.fgSurfaceVariant
-                        width: Math.max(root.px(96), tileCol.implicitWidth + root.px(28))
-                        height: tileCol.implicitHeight + root.px(26)
-                        radius: 5
-                        color: "transparent"
-                        border.width: 1
-                        border.color: Scheme.outlineVariant
-                        clip: true
-
-                        Column {
-                            id: tileCol
-                            x: root.px(14)
-                            y: root.px(13)
-                            spacing: root.px(5)
-                            Row {
-                                spacing: root.px(5)
-                                Icon {
-                                    text: tile.icon
-                                    size: root.px(13)
-                                    color: Scheme.outline
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                                Ink {
-                                    mono: true
-                                    text: tile.key
-                                    size: root.px(10)
-                                    color: Scheme.outline
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                            }
-                            Ink {
-                                mono: true
-                                text: tile.display
-                                size: root.px(32)
-                                font.weight: 200
-                                tracking: -0.04
-                                lineHeight: 0.95
-                                color: Scheme.fgSurface
-                            }
-                        }
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.bottom: parent.bottom
-                            height: 2
-                            width: parent.width * Math.max(0, Math.min(1, tile.value))
-                            color: tile.barColor
-                        }
-                    }
-
-                    Tile {
-                        icon: "device_thermostat"
-                        key: Math.round(SysStats.temp) + " °c"
-                        value: SysStats.cpu
-                        display: Math.round(SysStats.cpu * 100) + "%"
-                    }
-                    Tile {
-                        icon: "memory"
-                        key: "mem"
-                        value: SysStats.mem
-                        display: Math.round(SysStats.mem * 100) + "%"
-                    }
-                    Tile {
-                        icon: root.charging ? "battery_charging_full" : "battery_std"
-                        key: "batt"
-                        value: root.battPct
-                        display: Math.round(root.battPct * 100) + "%"
-                        visible: root.hasBattery
-                        barColor: root.lowBattery ? Scheme.error : Scheme.success
-                    }
-                }
-            }
-
-            Block {
-                id: notifBlock
-                fromX: 22
-                fromY: 0
-                delay: 320
-                visible: !Config.lockHideNotifs
-                width: parent.width
-                height: notifCol.implicitHeight
-
-                Column {
-                    id: notifCol
-                    anchors.right: parent.right
-                    width: parent.width
-                    spacing: root.px(10)
-
-                    Ink {
-                        mono: true
-                        text: "NOTIFICATIONS"
-                        size: root.px(10)
-                        font.weight: 500
-                        tracking: 0.16
-                        color: Scheme.outline
-                        anchors.right: parent.right
-                    }
-
-                    Repeater {
-                        model: root.notifs
-
-                        Rectangle {
-                            id: card
-                            required property var modelData
-                            anchors.right: parent.right
-                            width: Math.min(rightCol.width, root.width * 0.22)
-                            height: cardRow.implicitHeight + root.px(20)
-                            radius: 6
-                            color: Qt.rgba(17 / 255, 17 / 255, 19 / 255, 0.6)
-                            border.width: 1
-                            border.color: Scheme.outlineVariant
-
-                            Row {
-                                id: cardRow
-                                x: root.px(12)
-                                y: root.px(10)
-                                width: parent.width - root.px(24)
-                                spacing: root.px(10)
-
-                                Item {
-                                    width: root.px(16)
-                                    height: root.px(16)
-                                    IconImage {
-                                        anchors.fill: parent
-                                        visible: card.modelData.appIcon !== ""
-                                        source: card.modelData.appIcon ? Quickshell.iconPath(card.modelData.appIcon, "notifications") : ""
-                                    }
-                                    Icon {
-                                        anchors.centerIn: parent
-                                        visible: card.modelData.appIcon === ""
-                                        text: "notifications"
-                                        size: root.px(16)
-                                        color: Scheme.fgSurfaceVariant
-                                    }
-                                }
-                                Column {
-                                    width: parent.width - root.px(16) - root.px(10) - ageText.implicitWidth - root.px(10)
-                                    spacing: root.px(2)
-                                    Ink {
-                                        text: card.modelData.summary || card.modelData.appName || ""
-                                        size: root.px(12)
-                                        font.weight: 500
-                                        width: parent.width
-                                    }
-                                    Ink {
-                                        visible: text !== ""
-                                        text: (card.modelData.body || "").replace(/\s+/g, " ")
-                                        size: root.px(11)
-                                        color: Scheme.fgSurfaceVariant
-                                        width: parent.width
-                                    }
-                                }
-                                Ink {
-                                    id: ageText
-                                    mono: true
-                                    text: root.age(card.modelData.time)
-                                    size: root.px(9)
-                                    color: Scheme.outline
-                                }
-                            }
-                        }
-                    }
-
-                    Column {
-                        anchors.right: parent.right
-                        spacing: root.px(6)
-                        Item {
-                            anchors.right: parent.right
-                            width: root.px(44)
-                            height: 1
-                            clip: true
-                            Rectangle {
-                                anchors.fill: parent
-                                color: Scheme.outlineVariant
-                            }
-                            Rectangle {
-                                id: scan
-                                width: parent.width * 0.3
-                                height: 1
-                                color: Scheme.fgSurfaceVariant
-                                readonly property real p: (root.t % 2.8) / 2.8
-                                x: -width + (p * p * (3 - 2 * p)) * (parent.width + width)
-                            }
-                        }
-                        Ink {
-                            mono: true
-                            text: root.notifs.length > 0 ? "nothing else new" : "nothing new"
-                            size: root.px(11)
-                            tracking: 0.06
-                            color: Scheme.outline
-                            anchors.right: parent.right
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---- glyph row ----------------------------------------------------------
+        // ---- actions, centred on the bottom edge ---------------------------------------------
         Block {
             id: glyphBlock
-            delay: 500
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: root.width * 0.026
+            delay: 360
+            fromY: 30
+            x: Math.round((root.width - width) / 2)
+            y: root.height - root.px(48) - height
             width: glyphRow.implicitWidth
             height: glyphRow.implicitHeight
 
             Row {
                 id: glyphRow
-                spacing: root.px(28)
+                spacing: root.px(22)
                 opacity: root.idle ? 0 : root.typing ? 0.35 : 1
 
                 Behavior on opacity {
@@ -910,8 +492,8 @@ FocusScope {
                     ringColor: Scheme.archIce
                     pulse: root.state.fprintWaiting
                     pulseT: root.t
-                    size: root.px(56)
-                    iconSize: root.px(24)
+                    size: root.px(46)
+                    iconSize: root.px(21)
                     scaleF: root.s
                     onHotChanged: root.glyphHover = hot
                 }
@@ -919,8 +501,8 @@ FocusScope {
                     icon: "bedtime"
                     label: "sleep"
                     accent: Scheme.glyphSleep
-                    size: root.px(56)
-                    iconSize: root.px(24)
+                    size: root.px(46)
+                    iconSize: root.px(21)
                     scaleF: root.s
                     onHotChanged: root.glyphHover = hot
                     onActivated: Quickshell.execDetached(["systemctl", "suspend"])
@@ -929,8 +511,8 @@ FocusScope {
                     icon: "logout"
                     label: "log out"
                     accent: Scheme.glyphLogout
-                    size: root.px(56)
-                    iconSize: root.px(24)
+                    size: root.px(46)
+                    iconSize: root.px(21)
                     scaleF: root.s
                     onHotChanged: root.glyphHover = hot
                     onActivated: Quickshell.execDetached(Config.logoutCommand)
@@ -940,8 +522,8 @@ FocusScope {
                     label: "reboot"
                     accent: Scheme.glyphReboot
                     hold: true
-                    size: root.px(56)
-                    iconSize: root.px(24)
+                    size: root.px(46)
+                    iconSize: root.px(21)
                     scaleF: root.s
                     onHotChanged: root.glyphHover = hot
                     onActivated: Quickshell.execDetached(["systemctl", "reboot"])
@@ -951,216 +533,47 @@ FocusScope {
                     label: "power off"
                     accent: Scheme.glyphPower
                     hold: true
-                    size: root.px(56)
-                    iconSize: root.px(24)
+                    size: root.px(46)
+                    iconSize: root.px(21)
                     scaleF: root.s
                     onHotChanged: root.glyphHover = hot
                     onActivated: Quickshell.execDetached(["systemctl", "poweroff"])
                 }
             }
         }
-
-        // ---- hints --------------------------------------------------------------
-        Block {
-            id: hintsBlock
-            delay: 600
-            dur: 400
-            fromY: 0
-            anchors.fill: parent
-
-            Row {
-                visible: root.state.fprintAvailable
-                x: root.width * 0.02
-                y: root.height - root.width * 0.02 - height
-                spacing: root.px(8)
-                Icon {
-                    id: fpHint
-                    text: "fingerprint"
-                    size: root.px(16)
-                    color: Scheme.outline
-                    anchors.verticalCenter: parent.verticalCenter
-                    opacity: 0.725 + 0.275 * Math.cos(2 * Math.PI * root.t / 3.2)
-                }
-                Ink {
-                    mono: true
-                    text: "fprint ready"
-                    size: root.px(10)
-                    color: Scheme.outline
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-            ArchGlyph {
-                size: root.px(18)
-                color: Scheme.outlineVariant
-                x: root.width - root.width * 0.02 - width
-                y: root.height - root.width * 0.02 - height
-            }
-        }
-    }
-
-    // ---- unlock: sweep line + iris -------------------------------------------------
-    Rectangle {
-        id: sweep
-        readonly property point fieldBottom: fieldBlock.mapToItem(root, fieldBlock.width / 2, fieldBlock.height)
-        x: 0
-        y: Math.round(fieldBottom.y) - 1
-        width: root.width
-        height: 1
-        color: Scheme.fgSurface
-        opacity: 0
-        transform: Scale {
-            id: sweepScale
-            origin.x: sweep.fieldBottom.x
-            xScale: 0
-        }
-    }
-
-    Shape {
-        id: iris
-        anchors.fill: parent
-        visible: root.irisOn
-        property real r: 0
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            fillColor: Scheme.background
-            strokeWidth: -1
-            fillRule: ShapePath.OddEvenFill
-            startX: 0
-            startY: 0
-            PathLine { x: root.width; y: 0 }
-            PathLine { x: root.width; y: root.height }
-            PathLine { x: 0; y: root.height }
-            PathLine { x: 0; y: 0 }
-            PathMove { x: root.width / 2 + iris.r; y: root.height * 0.56 }
-            PathAngleArc {
-                centerX: root.width / 2
-                centerY: root.height * 0.56
-                radiusX: iris.r
-                radiusY: iris.r
-                startAngle: 0
-                sweepAngle: 360
-            }
-        }
     }
 
     // ---- sequences -------------------------------------------------------------------
-    ParallelAnimation {
-        id: openAnim
-
-        NumberAnimation {
-            target: dots
-            property: "opacity"
-            to: 1
-            duration: Theme.d(700)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.decel
-        }
-        SequentialAnimation {
-            PauseAnimation {
-                duration: Theme.d(350)
-            }
-            NumberAnimation {
-                target: tagLine
-                property: "width"
-                to: root.px(34)
-                duration: Theme.d(500)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.decel
-            }
-        }
-        ScriptAction {
-            script: {
-                for (const b of [tagBlock, dateBlock, hoursBlock, minutesBlock, meridiemBlock, weatherBlock, fetchBlock, swatchBlock, mediaBlock, tilesBlock, notifBlock, avatarBlock, fieldBlock, glyphBlock, hintsBlock])
-                    b.play();
-            }
-        }
+    function playOpen(): void {
+        for (const b of [timeBlock, dayBlock, chipsBlock, userBlock, fieldBlock, glyphBlock])
+            b.play();
     }
 
-    SequentialAnimation {
+    // unlock: one quick dissolve. The clock and capsules fade first and the dimmed wallpaper
+    // melts into the desktop underneath; the lock is released Theme.unlock ms after success.
+    ParallelAnimation {
         id: closeAnim
 
-        ScriptAction {
-            script: {
-                sweep.opacity = 1;
-                sweepScale.xScale = 0;
-            }
+        NumberAnimation {
+            target: content
+            property: "opacity"
+            to: 0
+            duration: Theme.unlock * 0.6
+            easing.type: Easing.OutCubic
         }
-        ParallelAnimation {
-            NumberAnimation {
-                target: sweepScale
-                property: "xScale"
-                to: 1
-                duration: Theme.d(360)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.decel
-            }
-            SequentialAnimation {
-                PauseAnimation {
-                    duration: Theme.d(216)
-                }
-                NumberAnimation {
-                    target: sweep
-                    property: "opacity"
-                    to: 0
-                    duration: Theme.d(144)
-                }
-            }
-            SequentialAnimation {
-                PauseAnimation {
-                    duration: Theme.d(80)
-                }
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: content
-                        property: "scale"
-                        to: 0.965
-                        duration: Theme.d(260)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.accel
-                    }
-                    NumberAnimation {
-                        target: content
-                        property: "opacity"
-                        to: 0
-                        duration: Theme.d(260)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.accel
-                    }
-                }
-            }
-            SequentialAnimation {
-                PauseAnimation {
-                    duration: Theme.d(180)
-                }
-                ScriptAction {
-                    script: {
-                        iris.r = 0;
-                        root.irisOn = true;
-                    }
-                }
-                NumberAnimation {
-                    target: iris
-                    property: "r"
-                    to: Math.max(root.width, root.height) * 1.2
-                    duration: Theme.d(460)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.decel
-                }
-            }
+        NumberAnimation {
+            target: content
+            property: "scale"
+            to: 1.02
+            duration: Theme.unlock
+            easing.type: Easing.OutCubic
         }
-    }
-
-    // ---- data -------------------------------------------------------------------------
-    readonly property UPowerDevice battery: UPower.displayDevice
-    readonly property bool hasBattery: battery ? battery.isLaptopBattery : false
-    readonly property real battPct: battery?.percentage ?? 0
-    readonly property bool charging: battery ? (battery.state === UPowerDeviceState.Charging || battery.state === UPowerDeviceState.FullyCharged) : false
-    readonly property bool lowBattery: battPct < 0.15 && !charging
-
-    readonly property var notifs: Notifs.list.slice(0, 4)
-
-    function age(iso: string): string {
-        return Notifs.age(iso);
+        NumberAnimation {
+            target: backdrop
+            property: "opacity"
+            to: 0
+            duration: Theme.unlock
+            easing.type: Easing.InOutSine
+        }
     }
 }

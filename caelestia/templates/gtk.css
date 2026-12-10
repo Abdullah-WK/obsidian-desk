@@ -248,3 +248,37 @@ window.thunar, .thunar.background {
 }
 .thunar scrollbar slider:hover { background-color: #{{ outline.hex }}; }
 .thunar scrollbar button { min-width: 0; min-height: 0; padding: 0; margin: 0; background: none; -gtk-icon-source: none; }
+
+/* ---- Smoke deck -----------------------------------------------------------------------
+   The file manager is glass like the terminal. GTK 3 windows without client-side decorations
+   have no alpha channel, so the see-through part is a Hyprland window rule (opacity + blur, in
+   hypr/obsidian.lua); here every pane just shares one ground so the window reads as one sheet. */
+window.thunar, .thunar.background,
+.thunar headerbar, .thunar toolbar, .thunar .titlebar,
+.thunar .sidebar, .thunar statusbar, .thunar .frame.standard-view {
+    background-color: #{{ background.hex }};
+}
+/* softer shapes and Inter to match the shell */
+.thunar headerbar button, .thunar toolbar button { border-radius: 10px; }
+.thunar toolbar entry, .thunar headerbar entry, .thunar .location-bar entry,
+.thunar .path-bar, .thunar .path-bar-button, .thunar .location-button {
+    border-radius: 14px;
+    border-color: alpha(#ffffff, 0.10);
+    background-color: alpha(#ffffff, 0.06);
+    font-family: "Inter", sans-serif;
+    font-size: 12.5px;
+}
+.thunar .path-bar-button:first-child { border-radius: 14px 0 0 14px; }
+.thunar .path-bar-button:last-child { border-radius: 0 14px 14px 0; }
+.thunar .sidebar .view, .thunar .sidebar treeview.view { border-radius: 12px; }
+.thunar .sidebar .view:selected, .thunar .sidebar treeview.view:selected {
+    background-color: alpha(#ffffff, 0.12);
+}
+.thunar .sidebar .view:hover { background-color: alpha(#ffffff, 0.07); }
+.thunar .frame.standard-view .view *:selected,
+.thunar .frame.standard-view .view:selected,
+.thunar .frame.standard-view .view:selected:focus { border-radius: 10px; }
+.thunar statusbar { font-family: "Inter", sans-serif; font-size: 11.5px; border-top-color: alpha(#ffffff, 0.08); }
+.thunar headerbar, .thunar toolbar, .thunar .titlebar { border-bottom-color: alpha(#ffffff, 0.08); }
+.thunar paned > separator { background-color: alpha(#ffffff, 0.08); }
+

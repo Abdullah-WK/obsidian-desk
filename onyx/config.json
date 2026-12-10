@@ -7,7 +7,8 @@
     "clock": true,
     "system": true,
     "vitals": true,
-    "updates": true
+    "updates": true,
+    "media": true
   },
   "perfCommand": "foot -e btop",
   "updatesCommand": "foot -e paru",
@@ -34,5 +35,6 @@
     "height": 420,
     "shear": -0.25,
     "keepOpen": false
-  }
+  },
+  "glass": true
 }

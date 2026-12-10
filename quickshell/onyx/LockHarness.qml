@@ -17,7 +17,7 @@ ShellRoot {
 
     Timer {
         id: closeT
-        interval: Theme.d(640) + 400
+        interval: Theme.unlock + 30
         onTriggered: Qt.quit()
     }
 
@@ -26,7 +26,7 @@ ShellRoot {
         title: "onyx lock harness"
         implicitWidth: 1536
         implicitHeight: 864
-        color: "black"
+        color: "transparent"
         visible: true
 
         LockSurface {

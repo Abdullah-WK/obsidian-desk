@@ -75,7 +75,7 @@ Scope {
             screen: modelData
             visible: card.opacity > 0
             anchors.top: true
-            margins.top: (Runtime.barPinned && !GameMode.enabled ? Theme.barHeight : 0) + 10
+            margins.top: 14
             implicitWidth: card.width + 2
             implicitHeight: card.height + 2
             exclusionMode: ExclusionMode.Ignore
@@ -90,10 +90,10 @@ Scope {
                 anchors.centerIn: parent
                 width: row.implicitWidth + 2 * Theme.s4
                 height: 36
-                radius: Theme.rPanel
-                color: Scheme.surfaceContainer
+                radius: height / 2
+                color: Scheme.glassStrong
                 border.width: 1
-                border.color: Scheme.outlineVariant
+                border.color: Scheme.hair
                 opacity: root.shown ? 1 : 0
                 scale: root.shown ? 1 : 0.96
 

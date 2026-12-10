@@ -12,7 +12,7 @@ Column {
 
     required property var host
 
-    width: 260
+    width: 290
     spacing: 10
 
     Component.onCompleted: {
@@ -82,7 +82,7 @@ Column {
                         Ink {
                             visible: text !== ""
                             text: (card.modelData.body || "").replace(/\s+/g, " ")
-                            size: 11
+                            size: 12
                             color: Scheme.fgSurfaceVariant
                             width: parent.width
                             maximumLineCount: 2
@@ -94,7 +94,7 @@ Column {
                         id: ageText
                         mono: true
                         text: Notifs.age(card.modelData.time)
-                        size: 10
+                        size: 11.5
                         color: Scheme.outline
                     }
                 }

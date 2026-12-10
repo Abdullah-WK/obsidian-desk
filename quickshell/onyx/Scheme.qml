@@ -6,6 +6,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 Singleton {
     id: root
@@ -35,11 +36,52 @@ Singleton {
             success: "#a9c2ad"
         })
 
+    // Smoke deck (Config.glass, default on): a fixed dark palette that ignores the wallpaper.
+    // Surfaces are translucent so Hyprland's layer blur shows through; the base is a very dark
+    // Tokyo Night navy rather than neutral black. Apps still follow `caelestia scheme`.
+    readonly property bool glass: Config.glass
+    readonly property var glassPalette: ({
+            background: "#07080d",
+            onBackground: "#f4f2ee",
+            surface: "#07080d",
+            surfaceDim: "#07080d",
+            surfaceContainerLowest: "#99000000",
+            surfaceContainerLow: "#db0a0b14",
+            surfaceContainer: "#14ffffff",
+            surfaceContainerHigh: "#1fffffff",
+            surfaceContainerHighest: "#2bffffff",
+            onSurface: "#f4f2ee",
+            onSurfaceVariant: "#b0ada8",
+            outline: "#8a8782",
+            outlineVariant: "#1fffffff",
+            primary: "#f4f2ee",
+            onPrimary: "#0a0a0c",
+            primaryContainer: "#38ffffff",
+            onPrimaryContainer: "#f4f2ee",
+            secondary: "#c9c6c1",
+            tertiary: "#dedbd6",
+            error: "#ffb4ab",
+            onError: "#690005",
+            success: "#a9d6b0"
+        })
+    // glass surfaces: capsules / sheets, the stronger fill for popouts and notifications, the
+    // 1 px edge, resting and raised chips, and the dimming veil behind the launcher
+    readonly property color glassFill: "#9e090a12"
+    readonly property color glassStrong: "#db0a0b14"
+    // popouts above the deck: see-through enough for the blur behind them to show
+    readonly property color glassPop: "#ad090a12"
+    readonly property color hair: "#1cffffff"
+    readonly property color chip: "#17ffffff"
+    readonly property color chipHi: "#29ffffff"
+    readonly property color veil: "#61000000"
+
     property var colours: ({})
     property string name: ""       // scheme name from scheme.json ("onyx", "dynamic", …)
     readonly property bool onyx: name === "" || name === "onyx"
 
     function c(name: string): color {
+        if (glass)
+            return glassPalette[name] ?? fallback[name];
         const v = colours[name];
         return (typeof v === "string" && /^[0-9a-fA-F]{6}$/.test(v)) ? "#" + v : fallback[name];
     }

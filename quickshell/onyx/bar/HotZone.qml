@@ -1,4 +1,4 @@
-// 2 px strip at the top edge, overlay layer, no exclusive zone, no keyboard.
+// 2 px strip at the bottom edge, overlay layer, no exclusive zone, no keyboard.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -12,7 +12,7 @@ PanelWindow {
     signal entered
 
     anchors {
-        top: true
+        bottom: true
         left: true
         right: true
     }

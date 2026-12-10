@@ -14,7 +14,7 @@ Column {
     readonly property bool charging: dev ? dev.state === UPowerDeviceState.Charging : false
     readonly property string state: dev ? UPowerDeviceState.toString(dev.state).toLowerCase() : "unknown"
 
-    width: 206
+    width: 236
     spacing: 10
 
     function fmtTime(sec: real): string {

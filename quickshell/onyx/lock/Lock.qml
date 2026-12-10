@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 // WlSessionLock with one LockSurface per screen. Engaged by IPC (`lock lock`), the
 // Hyprland global shortcut `onyx:lock` and Caelestia's idle action. Released only
-// after the 640 ms close sequence (Config.lockDebugAutoUnlockSec releases early for §7).
+// after the short close sequence (Theme.unlock) (Config.lockDebugAutoUnlockSec releases early for §7).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -39,7 +39,7 @@ Scope {
 
     Timer {
         id: releaseT
-        interval: Theme.d(640) + 30
+        interval: Theme.unlock + 30
         onTriggered: root.release()
     }
 

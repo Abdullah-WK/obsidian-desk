@@ -9,6 +9,8 @@ BarItem {
     id: root
 
     align: "right"
+    orb: true
+    orbColor: Scheme.alpha(Scheme.crimson, 0.16)
     popout: SessionPopout {
         host: root.host
     }

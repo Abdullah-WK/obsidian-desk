@@ -66,7 +66,8 @@ backup "$CAE/templates/fzf.fish"; install -m644 "$HERE/terminal/fzf.fish" "$CAE/
 backup "$CAE/templates/firefox-userChrome.css"; install -m644 "$HERE/firefox/userChrome.css" "$CAE/templates/firefox-userChrome.css"
 backup "$CAE/templates/starship.toml"; install -m644 "$HERE/terminal/starship.toml" "$CAE/templates/starship.toml"
 backup "$CAE/user-config.fish"; install -m644 "$HERE/terminal/user-config.fish" "$CAE/user-config.fish"; ok "terminal: fzf/starship templates + user-config.fish"
-bash "$HERE/terminal/foot-apply.sh" >/dev/null && ok "foot.ini: opaque, pointer hides while typing"
+bash "$HERE/terminal/foot-apply.sh" >/dev/null && ok "foot.ini: pointer hides while typing"
+python3 "$HERE/terminal/tokyonight.py" >/dev/null && ok "terminal: Tokyo Night (foot.ini, sequences.txt; scheme changes no longer repaint terminals)"
 python3 "$HERE/terminal/arch-logo.py" >/dev/null 2>&1 && ok "fastfetch: iridescent Arch logo file" || warn "fastfetch logo not generated"
 if [ -f "$CFG/fastfetch/config.jsonc" ] && ! grep -q arch-iridescent "$CFG/fastfetch/config.jsonc"; then backup "$CFG/fastfetch/config.jsonc"; python3 - "$CFG/fastfetch/config.jsonc" <<'PY'
 import re,sys; p=sys.argv[1]; s=open(p).read()
@@ -78,18 +79,22 @@ if [ -e "$CAE/templates/thunar-graphite.css" ]; then
     note "removed the older thunar-graphite.css template (superseded; copy in backup)"
 fi
 
+# 2b ─ Smoke deck app palette (dark Tokyo Night): same route, own flavour -----------------
+if [ -n "${SCHEME_DIR:-}" ]; then
+    starget=$SCHEME_DIR/onyx/smoke/dark.txt
+    if cmp -s "$HERE/scheme/smoke-dark.txt" "$starget" 2>/dev/null; then ok "scheme present: $starget"
+    elif sudo -n install -Dm644 "$HERE/scheme/smoke-dark.txt" "$starget" 2>/dev/null; then ok "scheme installed: $starget"
+    else note "optional: sudo install -Dm644 $HERE/scheme/smoke-dark.txt $starget   (scheme/apply-smoke.py works without it)"; fi
+fi
+
 # 5 ─ apply the scheme -----------------------------------------------------------------
+# Smoke deck: every app gets the dark Tokyo Night palette (scheme/smoke-dark.txt). apply-smoke.py
+# needs no root; it also re-renders the user templates (gtk.css, fzf, starship, firefox).
 step "5 apply scheme"
-if ((SCHEME_OK)); then
-    caelestia scheme set -n onyx -f obsidian -m dark && ok "caelestia scheme set -n onyx -f obsidian -m dark"
+if python3 "$HERE/scheme/apply-smoke.py" >/dev/null 2>&1; then
+    ok "app palette: onyx / smoke / dark (fixed; wallpaper changes no longer recolour apps)"
 else
-    # render the template with the current scheme so the GTK symlink has a target now
-    read -r n fl m v < <(python3 -c 'import json;d=json.load(open("'"$STATE"'/caelestia/scheme.json"));print(d["name"],d["flavour"],d["mode"],d.get("variant",""))' 2>/dev/null || echo "")
-    if [ -n "${n:-}" ]; then
-        if [ "$n" = dynamic ]; then caelestia scheme set -n "$n" -f "$fl" -m "$m" -v "$v" >/dev/null 2>&1; else caelestia scheme set -n "$n" -f "$fl" -m "$m" >/dev/null 2>&1; fi
-        warn "onyx scheme not installed yet: templates rendered with the current scheme ($n/$fl/$m)"
-    fi
-    todo "caelestia scheme set -n onyx -f obsidian -m dark   # after the sudo install above"
+    warn "scheme/apply-smoke.py failed; apps keep the current scheme"
 fi
 
 # 6 ─ GTK symlinks ------------------------------------------------------------------------

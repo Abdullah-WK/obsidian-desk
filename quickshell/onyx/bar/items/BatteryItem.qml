@@ -17,7 +17,7 @@ BarItem {
     readonly property bool charging: dev ? (dev.state === UPowerDeviceState.Charging || dev.state === UPowerDeviceState.FullyCharged) : false
     readonly property bool low: pct < 0.15 && !charging
     readonly property color tone: low ? Scheme.error : Scheme.success
-    readonly property int ringSize: 22
+    readonly property int ringSize: 20
 
     align: "right"
     popout: BatteryPopout {
@@ -80,7 +80,7 @@ BarItem {
             mono: true
             // 100 is written as "00" would be confusing; drop to a smaller size instead
             text: Math.round(root.pct * 100)
-            size: root.pct >= 0.995 ? 7 : 8.5
+            size: root.pct >= 0.995 ? 6.5 : 8
             font.weight: 500
             color: root.low ? Scheme.error : root.ink
             tracking: -0.04

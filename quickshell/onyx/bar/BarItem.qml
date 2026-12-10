@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Base for every bar item: 24 px high, 7 px padding, hover fill, 120 ms dwell → popout,
+// Base for every deck item: 36 px high pill, hover fill, 120 ms dwell → popout (opens upward),
 // Tab focus (when the bar is pinned) opens the popout, Enter activates.
 import QtQuick
 import qs
@@ -13,6 +13,9 @@ Item {
     property string align: "left"
     property bool interactive: true
     property real contentSpacing: 6
+    // orb: a round chip that is always drawn (Arch glyph, power); orbColor tints it
+    property bool orb: false
+    property color orbColor: Scheme.chip
     default property alias content: inner.data
 
     readonly property bool hot: hh.hovered || activeFocus
@@ -22,7 +25,7 @@ Item {
     signal activated
     signal scrolled(int delta)
 
-    implicitWidth: inner.implicitWidth + Theme.itemPadding * 2
+    implicitWidth: orb ? Theme.itemHeight : inner.implicitWidth + Theme.itemPadding * 2
     implicitHeight: Theme.itemHeight
     activeFocusOnTab: popout !== null
 
@@ -33,8 +36,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.rChip
-        color: root.open ? Scheme.surfaceContainerHigh : root.hot && root.interactive ? Scheme.surfaceContainer : "transparent"
+        radius: height / 2
+        color: root.open ? Scheme.chipHi : root.hot && root.interactive ? (root.orb ? Scheme.chipHi : Scheme.chip) : root.orb ? root.orbColor : "transparent"
 
         Behavior on color {
             ColorAnimation {
@@ -45,9 +48,9 @@ Item {
 
     Rectangle {
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: -4
+        anchors.bottomMargin: -5
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.open ? parent.width - 8 : 0
+        width: root.open ? Math.max(12, parent.width - 18) : 0
         height: 2
         radius: 1
         gradient: Sweep {}

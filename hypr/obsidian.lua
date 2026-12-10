@@ -97,3 +97,17 @@ hl.layer_rule({ match = { namespace = "onyx-hotzone" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "onyx-widgets" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "onyx-bar" },     no_anim = true })
 hl.layer_rule({ match = { namespace = "onyx-(session|wallpaper|launcher)" }, no_anim = true })
+-- Smoke deck: the shell's glass. Blur only where a surface is at least half opaque, so capsules,
+-- sheets, cards and chips are frosted while the launcher's dimming veil (38 %) and the fully
+-- transparent parts of each layer are left alone.
+hl.layer_rule({ match = { namespace = "onyx-(bar|launcher|notifs|chips|osd|session|wallpaper)" }, blur = true, ignore_alpha = 0.5 })
+hl.layer_rule({ match = { namespace = "onyx-(chips|notifs)" }, no_anim = true })
+
+-- Smoke deck: small utility apps are glass too. GTK 3 / Qt windows cannot make just their
+-- background see-through, so these get a mild window opacity (blurred behind by Hyprland).
+-- Browsers, video, chat and editors are deliberately not listed: they stay fully opaque.
+local glass_apps = "thunar|Thunar|org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|"
+    .. "io.github.bluemancz.hyprmod|mousepad|engrampa|file-roller|xarchiver|nwg-look|qt5ct|qt6ct|"
+    .. "org.gnome.Calculator|galculator|nm-connection-editor"
+hl.window_rule({ match = { class = "^(" .. glass_apps .. ")$" }, opacity = "0.88 override 0.84 override" })
+

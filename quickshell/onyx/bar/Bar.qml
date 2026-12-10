@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
-// Top status bar for one screen. Hidden above the edge; a 2 px hot zone reveals it.
-// Popouts render inside this window (below the bar strip) so nothing maps/unmaps.
+// The deck: three glass capsules on the bottom edge of one screen (power + status on the left,
+// Arch / workspaces / clock in the middle, media + focused window on the right). Unpinned it hides below
+// the edge and a 2 px hot zone reveals it. Popouts render inside this window, above the
+// capsules, so nothing maps/unmaps. Blur comes from the Hyprland layer rule for onyx-bar.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -84,28 +86,40 @@ Scope {
 
         screen: root.screen
         anchors {
-            top: true
+            bottom: true
             left: true
             right: true
         }
-        implicitHeight: Theme.barHeight + Theme.popoutSpace
-        // pinned: reserve the strip so windows tile below it; hidden: no reserved space
+        implicitHeight: Theme.deckZone + Theme.popoutSpace
+        // pinned: reserve the strip so windows tile above it; hidden: no reserved space
         exclusionMode: ExclusionMode.Normal
-        exclusiveZone: root.pinned && !root.gameMode ? Theme.barHeight : 0
+        exclusiveZone: root.pinned && !root.gameMode ? Theme.deckZone : 0
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "onyx-bar"
         WlrLayershell.keyboardFocus: root.pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-        // Input mask follows the slide offset explicitly: an item-based Region does not
-        // track a translated parent, so the hidden bar would otherwise keep a stale mask.
+        // Input mask: the three capsules and the open popout. It follows the slide offset
+        // explicitly: an item-based Region does not track a translated parent.
         mask: Region {
             regions: [
                 Region {
-                    x: 0
-                    y: slide.y
-                    width: barBody.width
-                    height: barBody.height
+                    x: leftCap.x
+                    y: slide.y + barBody.y + leftCap.y
+                    width: leftCap.width
+                    height: leftCap.height
+                },
+                Region {
+                    x: midCap.x
+                    y: slide.y + barBody.y + midCap.y
+                    width: midCap.width
+                    height: midCap.height
+                },
+                Region {
+                    x: rightCap.x
+                    y: slide.y + barBody.y + rightCap.y
+                    width: rightCap.width
+                    height: rightCap.height
                 },
                 Region {
                     x: popout.frame.x
@@ -121,7 +135,7 @@ Scope {
 
             width: parent.width
             height: parent.height
-            y: root.shown ? 0 : -Theme.hideOffset
+            y: root.shown ? 0 : Theme.hideOffset
 
             Behavior on y {
                 NumberAnimation {
@@ -135,19 +149,10 @@ Scope {
                 id: barBody
 
                 width: parent.width
-                height: Theme.barHeight
+                height: Theme.deckZone
+                anchors.bottom: parent.bottom
 
                 Keys.onEscapePressed: Runtime.barPinned = false
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: Scheme.background
-                }
-
-                Hairline {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                }
 
                 HoverHandler {
                     id: barHover
@@ -156,16 +161,79 @@ Scope {
                 // 1 px hairline between logical groups
                 component GroupSep: Rectangle {
                     width: 1
-                    height: 14
-                    color: Scheme.outlineVariant
+                    height: 15
+                    color: Scheme.hair
                     anchors.verticalCenter: parent.verticalCenter
                 }
 
-                Row {
-                    id: leftGroup
-                    x: Theme.barPadding
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.s2
+                // one capsule: glass pill sized to its row
+                component Capsule: Glass {
+                    default property alias content: row.data
+                    readonly property alias row: row
+
+                    y: Theme.deckZone - Theme.deckMargin - Theme.deckHeight
+                    width: row.implicitWidth + Theme.deckPad * 2
+                    height: Theme.deckHeight
+
+                    Row {
+                        id: row
+                        x: Theme.deckPad
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.s2
+                    }
+                }
+
+                // left: the machine, power button in the corner
+                Capsule {
+                    id: leftCap
+                    x: Theme.deckMargin
+
+                    SessionItem {
+                        id: sessItem
+                        host: root
+                    }
+                    BatteryItem {
+                        id: battItem
+                        host: root
+                    }
+                    GroupSep {}
+                    BrightnessItem {
+                        id: brightItem
+                        host: root
+                    }
+                    AudioItem {
+                        id: audioItem
+                        host: root
+                    }
+                    BluetoothItem {
+                        id: btItem
+                        host: root
+                    }
+                    WifiItem {
+                        id: wifiItem
+                        host: root
+                    }
+                    GroupSep {}
+                    PerfItem {
+                        id: perfItem
+                        host: root
+                    }
+                    NotifsItem {
+                        host: root
+                    }
+                    GroupSep {
+                        visible: trayItem.visible
+                    }
+                    TrayItem {
+                        id: trayItem
+                        host: root
+                    }
+                }
+
+                // middle: where you are
+                Capsule {
+                    id: midCap
+                    x: Math.round((barBody.width - width) / 2)
 
                     ArchItem {
                         id: archItem
@@ -176,73 +244,29 @@ Scope {
                         host: root
                         screen: root.screen
                     }
-                    ActiveWindowItem {
-                        id: awItem
+                    GroupSep {}
+                    ClockItem {
+                        id: clock
                         host: root
-                        maxWidth: Math.max(80, barBody.width / 2 - leftGroup.x - 170 - clock.width / 2 - 20 - (mediaItem.visible ? mediaItem.width + 20 : 0))
                     }
-                    GroupSep {
-                        visible: mediaItem.visible
-                    }
+                }
+
+                // right: what is in front of you
+                Capsule {
+                    id: rightCap
+                    x: barBody.width - width - Theme.deckMargin
+
                     MediaItem {
                         id: mediaItem
                         host: root
                     }
-                }
-
-                ClockItem {
-                    id: clock
-                    host: root
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Row {
-                    id: rightGroup
-                    readonly property bool trayVisible: children[0].visible
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.barPadding
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.s2
-
-                    TrayItem {
-                        host: root
-                    }
                     GroupSep {
-                        visible: rightGroup.trayVisible
+                        visible: mediaItem.visible
                     }
-                    NotifsItem {
+                    ActiveWindowItem {
+                        id: awItem
                         host: root
-                    }
-                    PerfItem {
-                        id: perfItem
-                        host: root
-                    }
-                    GroupSep {}
-                    WifiItem {
-                        id: wifiItem
-                        host: root
-                    }
-                    BluetoothItem {
-                        id: btItem
-                        host: root
-                    }
-                    AudioItem {
-                        id: audioItem
-                        host: root
-                    }
-                    BrightnessItem {
-                        id: brightItem
-                        host: root
-                    }
-                    GroupSep {}
-                    BatteryItem {
-                        id: battItem
-                        host: root
-                    }
-                    SessionItem {
-                        id: sessItem
-                        host: root
+                        maxWidth: Math.max(80, barBody.width - (midCap.x + midCap.width) - Theme.deckMargin * 2 - 80 - (mediaItem.visible ? mediaItem.width + 24 : 0))
                     }
                 }
             }

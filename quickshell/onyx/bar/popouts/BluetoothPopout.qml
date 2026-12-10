@@ -13,7 +13,7 @@ Column {
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     readonly property var devices: Bluetooth.devices.values.filter(d => d.paired || d.connected).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
 
-    width: 196
+    width: 236
     spacing: 10
 
     function iconFor(d: BluetoothDevice): string {

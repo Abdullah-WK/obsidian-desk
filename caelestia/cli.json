@@ -2,6 +2,7 @@
   "theme": {
     "enableGtk": false,
     "iconTheme": "Graphite",
-    "postHook": "~/.config/caelestia/hooks/post-scheme.sh"
+    "postHook": "~/.config/caelestia/hooks/post-scheme.sh",
+    "enableTerm": false
   }
 }

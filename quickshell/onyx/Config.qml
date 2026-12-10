@@ -12,6 +12,8 @@ Singleton {
     readonly property var widgetData: data.widgets ?? ({})
 
     readonly property bool reducedMotion: data.reducedMotion ?? false
+    // fixed black-glass palette (Scheme.glass); false → colours follow `caelestia scheme` again
+    readonly property bool glass: data.glass ?? true
     readonly property bool barPinned: data.barPinned ?? false
     readonly property bool screenCorners: data.screenCorners ?? true
     readonly property int updatesIntervalMin: Math.max(1, data.updatesIntervalMin ?? 60)
@@ -21,6 +23,7 @@ Singleton {
     readonly property bool widgetSystem: widgetData.system ?? true
     readonly property bool widgetVitals: widgetData.vitals ?? true
     readonly property bool widgetUpdates: widgetData.updates ?? true
+    readonly property bool widgetMedia: widgetData.media ?? true
     readonly property var perfCommand: toCommand(data.perfCommand ?? "foot -e btop")
     readonly property var updatesCommand: toCommand(data.updatesCommand ?? "foot -e paru")
     readonly property var logoutCommand: toCommand(data.logoutCommand ?? "loginctl terminate-session self")

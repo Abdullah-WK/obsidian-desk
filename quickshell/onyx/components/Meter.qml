@@ -12,7 +12,7 @@ Rectangle {
 
     implicitHeight: thickness
     radius: thickness / 2
-    color: Scheme.surfaceContainerHighest
+    color: Scheme.chipHi
     clip: true
 
     Rectangle {

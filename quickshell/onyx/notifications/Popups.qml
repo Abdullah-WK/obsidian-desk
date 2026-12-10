@@ -1,7 +1,8 @@
 pragma ComponentBehavior: Bound
-// Notification popups: a column of cards top-right, under the bar. Each card expires after
+// Notification popups: a column of glass cards at the top centre (nothing else lives up there
+// now that the deck is on the bottom edge). Each card expires after
 // Config.notifTimeoutMs (critical ones stay), pauses while hovered, closes on click or ×,
-// and offers the sender's actions as chips. Slides in from the right, fades out.
+// and offers the sender's actions as pills. Drops in from above, fades out.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -26,16 +27,13 @@ Scope {
             visible: Notifs.popups.length > 0 && !Notifs.dnd
             anchors {
                 top: true
-                right: true
             }
             margins {
-                top: 10
-                right: 16
+                top: 14
             }
-            implicitWidth: 380
+            implicitWidth: 460
             implicitHeight: Math.max(1, column.implicitHeight)
-            exclusionMode: ExclusionMode.Normal
-            exclusiveZone: 0
+            exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "onyx-notifs"
@@ -60,7 +58,7 @@ Scope {
                         width: parent.width
                         height: card.height
                         opacity: 0
-                        x: 16
+                        y: -14
 
                         Component.onCompleted: enter.start()
 
@@ -76,7 +74,7 @@ Scope {
                             }
                             NumberAnimation {
                                 target: slot
-                                property: "x"
+                                property: "y"
                                 to: 0
                                 duration: Theme.d(220)
                                 easing.type: Easing.BezierSpline
@@ -113,39 +111,32 @@ Scope {
                         Rectangle {
                             id: card
                             width: parent.width
-                            height: body.implicitHeight + 24
-                            radius: Theme.rPanel
-                            color: Scheme.surfaceContainerLow
+                            height: body.implicitHeight + 28
+                            radius: Math.min(28, height / 2)
+                            color: Scheme.glassPop
                             border.width: 1
-                            border.color: Scheme.outlineVariant
-
-                            // urgency rule
-                            Rectangle {
-                                x: 1
-                                y: 10
-                                width: 2
-                                height: parent.height - 20
-                                radius: 1
-                                color: slot.critical ? Scheme.error : slot.n?.urgency === NotificationUrgency.Low ? Scheme.outlineVariant : Scheme.primary
-                            }
+                            border.color: slot.critical ? Scheme.alpha(Scheme.error, 0.6) : Scheme.hair
 
                             Column {
                                 id: body
-                                x: 16
-                                y: 12
-                                width: parent.width - 32
+                                x: 18
+                                y: 14
+                                width: parent.width - 36
                                 spacing: 6
 
                                 Row {
                                     width: parent.width
                                     spacing: 10
 
-                                    Item {
-                                        width: 20
-                                        height: 20
+                                    Rectangle {
+                                        width: 28
+                                        height: 28
+                                        radius: 14
+                                        color: Scheme.chip
                                         anchors.verticalCenter: parent.verticalCenter
                                         Loader {
                                             anchors.fill: parent
+                                            anchors.margins: 5
                                             active: !!slot.n && (slot.n.image !== "" || slot.n.appIcon !== "")
                                             sourceComponent: IconImage {
                                                 source: !slot.n ? "" : slot.n.image !== "" ? slot.n.image : Quickshell.iconPath(slot.n.appIcon, "notifications")
@@ -155,7 +146,7 @@ Scope {
                                             anchors.centerIn: parent
                                             visible: !slot.n || (slot.n.image === "" && slot.n.appIcon === "")
                                             text: "notifications"
-                                            size: 18
+                                            size: 17
                                             color: Scheme.fgSurfaceVariant
                                         }
                                     }
@@ -163,7 +154,7 @@ Scope {
                                         text: slot.n?.summary || slot.n?.appName || ""
                                         size: 13
                                         font.weight: 500
-                                        width: parent.width - 30 - meta.implicitWidth - 10
+                                        width: parent.width - 38 - meta.implicitWidth - 10 - 18
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
                                     Ink {
@@ -196,18 +187,20 @@ Scope {
                                         Rectangle {
                                             id: chip
                                             required property NotificationAction modelData
-                                            width: chipText.implicitWidth + 20
-                                            height: 24
-                                            radius: Theme.rChip
-                                            color: chipHover.hovered ? Scheme.surfaceContainerHigh : Scheme.surfaceContainer
-                                            border.width: 1
-                                            border.color: Scheme.outlineVariant
+                                            required property int index
+                                            // the first action reads as the main one
+                                            readonly property bool main: index === 0
+                                            width: chipText.implicitWidth + 28
+                                            height: 30
+                                            radius: 15
+                                            color: main ? (chipHover.hovered ? "#ffffff" : Scheme.fgSurface) : chipHover.hovered ? Scheme.chipHi : Scheme.chip
                                             Ink {
                                                 id: chipText
                                                 anchors.centerIn: parent
                                                 text: chip.modelData.text
-                                                size: 11.5
-                                                font.weight: 500
+                                                size: 12.5
+                                                font.weight: chip.main ? 650 : 500
+                                                color: chip.main ? Scheme.fgPrimary : Scheme.fgSurface
                                             }
                                             HoverHandler {
                                                 id: chipHover
@@ -232,7 +225,7 @@ Scope {
                                 opacity: hover.hovered ? 1 : 0
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                anchors.margins: 10
+                                anchors.margins: 14
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: Theme.colour

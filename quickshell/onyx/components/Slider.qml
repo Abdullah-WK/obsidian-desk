@@ -1,4 +1,4 @@
-// Horizontal 0..1 slider: 4 px track in surfaceContainerHighest, primary fill, 10 px knob.
+// Horizontal 0..1 slider: 6 px chip track, iridescent fill (or `accent` when one is set), 14 px knob.
 // Press/drag sets, wheel steps by `step`. `interactive: false` makes a read-only meter
 // (the OSD) whose fill animates.
 import QtQuick
@@ -11,10 +11,12 @@ Item {
     property real step: 0.05
     property bool interactive: true
     property color accent: Scheme.primary
+    // the fill uses the iridescent sweep unless the caller picked its own accent colour
+    readonly property bool plain: accent !== Scheme.primary
 
     signal moved(real v)
 
-    implicitHeight: 14
+    implicitHeight: 18
 
     function set(v: real): void {
         root.moved(Math.max(0, Math.min(1, v)));
@@ -23,15 +25,20 @@ Item {
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: 4
-        radius: 2
-        color: Scheme.surfaceContainerHighest
+        height: 6
+        radius: 3
+        color: Scheme.chipHi
 
         Rectangle {
             width: Math.round(Math.max(0, Math.min(1, root.value)) * parent.width)
             height: parent.height
-            radius: 2
+            radius: 3
             color: root.accent
+            gradient: root.plain ? null : fillSweep
+
+            Sweep {
+                id: fillSweep
+            }
 
             Behavior on width {
                 enabled: !root.interactive
@@ -47,10 +54,10 @@ Item {
         visible: root.interactive
         x: Math.round(Math.max(0, Math.min(1, root.value)) * (parent.width - width))
         anchors.verticalCenter: parent.verticalCenter
-        width: 10
-        height: 10
-        radius: 5
-        color: root.accent
+        width: 14
+        height: 14
+        radius: 7
+        color: Scheme.fgSurface
     }
     MouseArea {
         anchors.fill: parent

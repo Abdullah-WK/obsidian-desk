@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Shared popout container: one frame below the bar that fades/drops in and morphs its
+// Shared popout container: one glass frame above the deck that fades/rises in and morphs its
 // size and position when the active item changes. Closes 300 ms after the cursor leaves
 // both the item and the frame.
 import QtQuick
@@ -71,10 +71,12 @@ Item {
             if (!it)
                 return Theme.barPadding;
             const p = it.mapToItem(root, 0, 0);
+            // centred items stay centred; the rest hang from the edge that faces the nearer
+            // screen side, whichever capsule the item lives in
             let x = p.x;
             if (it.align === "center")
                 x = p.x + it.width / 2 - targetW / 2;
-            else if (it.align === "right")
+            else if (p.x + it.width / 2 > barW / 2)
                 x = p.x + it.width - targetW;
             return Math.max(Theme.barPadding, Math.min(barW - Theme.barPadding - targetW, x));
         }
@@ -82,11 +84,12 @@ Item {
         width: targetW
         height: targetH
         x: targetX
-        y: Theme.barHeight + Theme.popoutGap + (root.open ? 0 : -6)
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.deckZone + Theme.popoutGap + (root.open ? 0 : -6)
         opacity: root.open ? 1 : 0
         visible: opacity > 0
-        color: Scheme.surfaceContainerLow
-        border.color: Scheme.outlineVariant
+        color: Scheme.glassPop
+        border.color: Scheme.hair
         border.width: 1
         radius: Theme.rPanel
         clip: true
@@ -115,7 +118,7 @@ Item {
                 easing.bezierCurve: Theme.standard
             }
         }
-        Behavior on y {
+        Behavior on anchors.bottomMargin {
             NumberAnimation {
                 duration: Theme.popout
                 easing.type: Easing.BezierSpline

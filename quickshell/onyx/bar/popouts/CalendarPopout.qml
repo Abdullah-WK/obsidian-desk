@@ -15,7 +15,7 @@ Column {
     property date view: new Date()
     readonly property date today: clock.date
 
-    width: 212
+    width: 250
     spacing: 10
 
     SystemClock {
@@ -78,10 +78,10 @@ Column {
                 required property string modelData
                 mono: true
                 text: modelData
-                size: 9.5
+                size: 11.5
                 color: Scheme.outline
-                width: 28
-                height: 16
+                width: 34
+                height: 20
                 horizontalAlignment: Text.AlignHCenter
             }
         }
@@ -91,18 +91,18 @@ Column {
             Rectangle {
                 id: cell
                 required property var modelData
-                width: 28
-                height: 20
-                radius: Theme.rChip
+                width: 34
+                height: 28
+                radius: height / 2
                 color: modelData.today ? Scheme.primary : "transparent"
 
                 Ink {
                     anchors.centerIn: parent
                     mono: true
                     text: cell.modelData.day
-                    size: 10.5
-                    font.weight: cell.modelData.today ? 500 : 400
-                    color: cell.modelData.today ? Scheme.fgPrimary : cell.modelData.other ? Scheme.outlineVariant : Scheme.fgSurfaceVariant
+                    size: 12
+                    font.weight: cell.modelData.today ? 700 : 400
+                    color: cell.modelData.today ? Scheme.fgPrimary : cell.modelData.other ? Scheme.outline : Scheme.fgSurface
                 }
                 TapHandler {
                     onTapped: if (cell.modelData.today) root.view = new Date()

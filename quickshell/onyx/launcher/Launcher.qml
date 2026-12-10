@@ -1,9 +1,10 @@
 pragma ComponentBehavior: Bound
-// Full-screen onyx launcher: dot field, one search line, up to eight rows.
+// Onyx launcher: a glass sheet that rises out of the deck over a dimmed desktop. One search line
+// at the bottom, up to eight rows stacked above it with the best match nearest the input.
 //   text   → apps (fuzzy over name / generic name / keywords; most used first when empty)
 //   >text  → desktop actions (lock, sleep, log out, reboot, power off, wallpaper, session, settings, screenshot, restart)
 //   =expr  → calculator (Enter copies the result)
-// ↑/↓ Tab move, Enter runs, Esc clears then closes. Launch counts persist in ~/.config/onyx/launcher-usage.json.
+// ↑ / Tab walk up the list (away from the input), ↓ comes back, Enter runs, Esc clears then closes. Launch counts persist in ~/.config/onyx/launcher-usage.json.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -212,8 +213,9 @@ Scope {
                 anchors.fill: parent
                 focus: true
 
-                readonly property real s: width / 1536
-                readonly property real fieldW: Math.min(620 * s, width * 0.6)
+                readonly property real s: width / 1920
+                // how far below its resting place the sheet starts (it rises out of the deck)
+                property real rise: 0
 
                 function px(v: real): real {
                     return v * s;
@@ -221,9 +223,7 @@ Scope {
 
                 function enter(): void {
                     content.opacity = 0;
-                    content.scale = 1;
-                    dots.opacity = 0;
-                    panel.y = surface.height * 0.27 + px(18);
+                    surface.rise = px(18);
                     input.forceActiveFocus();
                     openAnim.restart();
                 }
@@ -236,240 +236,126 @@ Scope {
                     }
                 }
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: Scheme.background
-                }
-
                 Item {
                     id: content
                     anchors.fill: parent
-                    transformOrigin: Item.Center
 
-                    DotField {
-                        id: dots
+                    // veil: dims the desktop; a click on it closes the launcher
+                    Rectangle {
                         anchors.fill: parent
-                        running: root.open && !root.closing
-                        opacity: 0
+                        color: Scheme.veil
 
-                        HoverHandler {
-                            onPointChanged: {
-                                dots.pointerMoved(point.position.x, point.position.y);
-                                root.mouseArmed = true;
-                            }
-                            onHoveredChanged: if (!hovered) dots.pointerLeft()
+                        TapHandler {
+                            onTapped: root.hide()
                         }
                     }
 
-                    TapHandler {
-                        onTapped: root.hide()
+                    HoverHandler {
+                        onPointChanged: root.mouseArmed = true
                     }
 
-                    Column {
-                        x: surface.width * 0.05
-                        y: surface.width * 0.05
-                        spacing: surface.px(10)
+                    // the sheet grows upward out of the middle capsule: results stack above the
+                    // input with the best match nearest to it
+                    Glass {
+                        id: sheet
 
-                        Ink {
-                            mono: true
-                            text: root.mode === "calc" ? "CALCULATE" : root.mode === "actions" ? "ACTIONS" : "LAUNCH"
-                            size: surface.px(11)
-                            font.weight: 500
-                            tracking: 0.4
-                            color: Scheme.outline
-                        }
-                        Rectangle {
-                            width: surface.px(34)
-                            height: 1
-                            color: Scheme.outlineVariant
-                        }
-                    }
-
-                    Column {
-                        id: panel
+                        width: Math.min(surface.px(640), surface.width * 0.8)
+                        height: panel.implicitHeight + surface.px(24)
+                        radius: surface.px(30)
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: surface.height * 0.27
-                        width: surface.fieldW
-                        spacing: surface.px(14)
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.deckZone + surface.px(10) - surface.rise
 
-                        // search line
-                        Item {
-                            width: parent.width
-                            height: surface.px(46)
-
-                            Icon {
-                                id: searchGlyph
-                                text: root.mode === "calc" ? "calculate" : root.mode === "actions" ? "bolt" : "search"
-                                size: surface.px(20)
-                                color: Scheme.outline
-                                anchors.left: parent.left
-                                anchors.leftMargin: surface.px(4)
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                            TextInput {
-                                id: input
-                                anchors.left: searchGlyph.right
-                                anchors.leftMargin: surface.px(14)
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                font.family: Theme.mono
-                                font.pointSize: Math.max(1, surface.px(16) * 0.75)
-                                color: Scheme.fgSurface
-                                selectionColor: Scheme.primaryContainer
-                                selectedTextColor: Scheme.fgSurface
-                                cursorVisible: true
-                                text: root.query
-                                onTextChanged: root.query = text
-
-                                Keys.onPressed: event => {
-                                    switch (event.key) {
-                                    case Qt.Key_Escape:
-                                        if (text.length > 0)
-                                            text = "";
-                                        else
-                                            root.hide();
-                                        break;
-                                    case Qt.Key_Down:
-                                    case Qt.Key_Tab:
-                                        root.selected = Math.min(root.results.length - 1, root.selected + 1);
-                                        break;
-                                    case Qt.Key_Up:
-                                    case Qt.Key_Backtab:
-                                        root.selected = Math.max(0, root.selected - 1);
-                                        break;
-                                    case Qt.Key_J:
-                                        if (event.modifiers & Qt.ControlModifier) {
-                                            root.selected = Math.min(root.results.length - 1, root.selected + 1);
-                                            break;
-                                        }
-                                        return;
-                                    case Qt.Key_K:
-                                        if (event.modifiers & Qt.ControlModifier) {
-                                            root.selected = Math.max(0, root.selected - 1);
-                                            break;
-                                        }
-                                        return;
-                                    case Qt.Key_Return:
-                                    case Qt.Key_Enter:
-                                        root.activate();
-                                        break;
-                                    default:
-                                        return;
-                                    }
-                                    event.accepted = true;
-                                }
-
-                                Ink {
-                                    visible: !input.text
-                                    mono: true
-                                    text: "apps  ·  >actions  ·  =calc"
-                                    size: surface.px(13)
-                                    color: Scheme.outline
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                            }
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                width: parent.width
-                                height: 1
-                                color: input.text ? Scheme.outline : Scheme.outlineVariant
-                            }
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                width: input.text ? parent.width : 0
-                                height: 1
-                                gradient: Sweep {}
-                                opacity: 0.8
-
-                                Behavior on width {
-                                    NumberAnimation {
-                                        duration: Theme.d(260)
-                                        easing.type: Easing.BezierSpline
-                                        easing.bezierCurve: Theme.decel
-                                    }
-                                }
-                            }
+                        IriRing {
+                            radius: sheet.radius
                         }
 
-                        // results
+                        // swallow clicks so they do not reach the veil
+                        TapHandler {}
+
                         Column {
-                            width: parent.width
-                            spacing: 2
+                            id: panel
+                            x: surface.px(12)
+                            y: surface.px(12)
+                            width: parent.width - surface.px(24)
+                            spacing: surface.px(10)
 
-                            Repeater {
-                                model: root.results
+                            // results, reversed: index 0 (best) sits at the bottom
+                            Column {
+                                width: parent.width
+                                spacing: 2
+                                visible: root.results.length > 0
 
-                                Rectangle {
-                                    id: row
-                                    required property var modelData
-                                    required property int index
-                                    readonly property bool active: index === root.selected
-
-                                    width: parent.width
-                                    height: surface.px(48)
-                                    radius: Theme.rItem
-                                    color: active ? Scheme.surfaceContainer : rowHover.hovered ? Scheme.alpha(Scheme.surfaceContainer, 0.5) : "transparent"
+                                Repeater {
+                                    model: root.results.slice().reverse()
 
                                     Rectangle {
-                                        visible: row.active
-                                        width: 2
-                                        height: parent.height - 12
-                                        y: 6
-                                        radius: 1
-                                        gradient: Sweep {}
-                                    }
+                                        id: row
+                                        required property var modelData
+                                        required property int index
+                                        readonly property int rank: root.results.length - 1 - index
+                                        readonly property bool active: rank === root.selected
 
-                                    Item {
-                                        x: surface.px(16)
-                                        width: surface.px(22)
-                                        height: surface.px(22)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        Loader {
-                                            anchors.fill: parent
-                                            active: row.modelData.kind === "app"
-                                            sourceComponent: IconImage {
-                                                source: Quickshell.iconPath(row.modelData.icon || "", "application-x-executable")
+                                        width: parent.width
+                                        height: surface.px(54)
+                                        radius: height / 2
+                                        color: active ? Scheme.fgSurface : rowHover.hovered ? Scheme.chip : "transparent"
+
+                                        Rectangle {
+                                            x: surface.px(8)
+                                            width: surface.px(38)
+                                            height: width
+                                            radius: width / 2
+                                            color: row.active ? Scheme.fgPrimary : Scheme.chip
+                                            anchors.verticalCenter: parent.verticalCenter
+
+                                            Loader {
+                                                anchors.fill: parent
+                                                anchors.margins: surface.px(8)
+                                                active: row.modelData.kind === "app"
+                                                sourceComponent: IconImage {
+                                                    source: Quickshell.iconPath(row.modelData.icon || "", "application-x-executable")
+                                                }
+                                            }
+                                            Icon {
+                                                anchors.centerIn: parent
+                                                visible: row.modelData.kind !== "app"
+                                                text: row.modelData.icon
+                                                size: surface.px(20)
+                                                color: Scheme.fgSurface
                                             }
                                         }
-                                        Icon {
-                                            anchors.centerIn: parent
-                                            visible: row.modelData.kind !== "app"
-                                            text: row.modelData.icon
-                                            size: surface.px(20)
-                                            color: row.active ? Scheme.fgSurface : Scheme.fgSurfaceVariant
+                                        Ink {
+                                            text: row.modelData.name
+                                            size: surface.px(row.modelData.kind === "calc" ? 18 : 15)
+                                            mono: row.modelData.kind === "calc"
+                                            font.weight: row.active ? 650 : 500
+                                            color: row.active ? Scheme.fgPrimary : Scheme.secondary
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: surface.px(60)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Math.min(implicitWidth, parent.width - surface.px(60) - hint.width - surface.px(34))
                                         }
-                                    }
-                                    Ink {
-                                        text: row.modelData.name
-                                        size: surface.px(row.modelData.kind === "calc" ? 18 : 14)
-                                        mono: row.modelData.kind === "calc"
-                                        font.weight: 500
-                                        color: row.active ? Scheme.fgSurface : Scheme.fgSurfaceVariant
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: surface.px(52)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: Math.min(implicitWidth, parent.width - surface.px(52) - hint.width - surface.px(28))
-                                    }
-                                    Ink {
-                                        id: hint
-                                        mono: true
-                                        text: row.modelData.hint
-                                        size: surface.px(11)
-                                        color: Scheme.outline
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: surface.px(14)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: Math.min(implicitWidth, parent.width * 0.4)
-                                        horizontalAlignment: Text.AlignRight
-                                    }
-                                    HoverHandler {
-                                        id: rowHover
-                                        onHoveredChanged: if (hovered && root.mouseArmed) root.selected = row.index
-                                    }
-                                    TapHandler {
-                                        onTapped: {
-                                            root.selected = row.index;
-                                            root.activate();
+                                        Ink {
+                                            id: hint
+                                            text: row.active ? "enter" : row.modelData.hint
+                                            size: surface.px(12)
+                                            color: row.active ? "#55524e" : Scheme.outline
+                                            anchors.right: parent.right
+                                            anchors.rightMargin: surface.px(20)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Math.min(implicitWidth, parent.width * 0.4)
+                                            horizontalAlignment: Text.AlignRight
+                                        }
+                                        HoverHandler {
+                                            id: rowHover
+                                            onHoveredChanged: if (hovered && root.mouseArmed) root.selected = row.rank
+                                        }
+                                        TapHandler {
+                                            onTapped: {
+                                                root.selected = row.rank;
+                                                root.activate();
+                                            }
                                         }
                                     }
                                 }
@@ -477,57 +363,114 @@ Scope {
 
                             Ink {
                                 visible: root.results.length === 0 && root.query.length > 0
-                                mono: true
-                                text: root.mode === "calc" ? "…" : "nothing matches"
-                                size: surface.px(12)
-                                color: Scheme.outline
+                                text: root.mode === "calc" ? "…" : "Nothing matches"
+                                size: surface.px(13)
+                                color: Scheme.fgSurfaceVariant
                                 height: surface.px(40)
-                                leftPadding: surface.px(16)
+                                leftPadding: surface.px(22)
+                            }
+
+                            // input line
+                            Rectangle {
+                                width: parent.width
+                                height: surface.px(56)
+                                radius: height / 2
+                                color: Scheme.chip
+
+                                Icon {
+                                    id: searchGlyph
+                                    text: root.mode === "calc" ? "calculate" : root.mode === "actions" ? "bolt" : "search"
+                                    size: surface.px(22)
+                                    color: Scheme.fgSurfaceVariant
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: surface.px(20)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                TextInput {
+                                    id: input
+                                    anchors.left: searchGlyph.right
+                                    anchors.leftMargin: surface.px(12)
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: surface.px(22)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.family: Theme.ui
+                                    font.pointSize: Math.max(1, surface.px(18) * 0.75)
+                                    color: Scheme.fgSurface
+                                    selectionColor: Scheme.primaryContainer
+                                    selectedTextColor: Scheme.fgSurface
+                                    cursorVisible: true
+                                    clip: true
+                                    text: root.query
+                                    onTextChanged: root.query = text
+
+                                    // the list is upside down: Up walks away from the input (worse
+                                    // matches), Down comes back towards it
+                                    Keys.onPressed: event => {
+                                        switch (event.key) {
+                                        case Qt.Key_Escape:
+                                            if (text.length > 0)
+                                                text = "";
+                                            else
+                                                root.hide();
+                                            break;
+                                        case Qt.Key_Up:
+                                        case Qt.Key_Tab:
+                                            root.selected = Math.min(root.results.length - 1, root.selected + 1);
+                                            break;
+                                        case Qt.Key_Down:
+                                        case Qt.Key_Backtab:
+                                            root.selected = Math.max(0, root.selected - 1);
+                                            break;
+                                        case Qt.Key_K:
+                                            if (event.modifiers & Qt.ControlModifier) {
+                                                root.selected = Math.min(root.results.length - 1, root.selected + 1);
+                                                break;
+                                            }
+                                            return;
+                                        case Qt.Key_J:
+                                            if (event.modifiers & Qt.ControlModifier) {
+                                                root.selected = Math.max(0, root.selected - 1);
+                                                break;
+                                            }
+                                            return;
+                                        case Qt.Key_Return:
+                                        case Qt.Key_Enter:
+                                            root.activate();
+                                            break;
+                                        default:
+                                            return;
+                                        }
+                                        event.accepted = true;
+                                    }
+
+                                    Ink {
+                                        visible: !input.text
+                                        text: "Search apps    > actions    = calculator"
+                                        size: surface.px(14)
+                                        color: Scheme.outline
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                }
                             }
                         }
-                    }
-
-                    Ink {
-                        mono: true
-                        text: "esc · back     ↑↓ · move     ⏎ · open"
-                        size: surface.px(10)
-                        tracking: 0.06
-                        color: Scheme.outline
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: surface.width * 0.026
-                    }
-                    ArchGlyph {
-                        size: surface.px(18)
-                        color: Scheme.outlineVariant
-                        x: surface.width - surface.width * 0.02 - width
-                        y: surface.height - surface.width * 0.02 - height
                     }
                 }
 
                 ParallelAnimation {
                     id: openAnim
                     NumberAnimation {
-                        target: dots
-                        property: "opacity"
-                        to: 1
-                        duration: Theme.d(500)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.decel
-                    }
-                    NumberAnimation {
                         target: content
                         property: "opacity"
                         to: 1
-                        duration: Theme.d(300)
+                        duration: Theme.d(200)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Theme.decel
                     }
                     NumberAnimation {
-                        target: panel
-                        property: "y"
-                        to: surface.height * 0.27
-                        duration: Theme.d(420)
+                        target: surface
+                        property: "rise"
+                        to: 0
+                        duration: Theme.d(260)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Theme.decel
                     }
@@ -539,15 +482,15 @@ Scope {
                         target: content
                         property: "opacity"
                         to: 0
-                        duration: Theme.d(220)
+                        duration: Theme.d(200)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Theme.accel
                     }
                     NumberAnimation {
-                        target: content
-                        property: "scale"
-                        to: 0.97
-                        duration: Theme.d(220)
+                        target: surface
+                        property: "rise"
+                        to: surface.px(12)
+                        duration: Theme.d(200)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Theme.accel
                     }

@@ -1,4 +1,4 @@
-// HH:mm mono 11.5/500, +0.02 em. Popout: calendar.
+// HH:mm in Inter Display bold, then "Thu 10 Dec" quieter. Popout: calendar.
 import QtQuick
 import Quickshell
 import qs
@@ -13,7 +13,7 @@ BarItem {
     popout: CalendarPopout {
         host: root.host
     }
-    contentSpacing: 8
+    contentSpacing: 10
 
     SystemClock {
         id: clock
@@ -21,19 +21,19 @@ BarItem {
     }
 
     Ink {
-        mono: true
         text: Qt.formatTime(clock.date, "HH:mm")
-        size: 13
-        font.weight: 500
-        tracking: 0.02
-        color: root.ink
+        size: 15
+        font.family: Theme.display
+        font.weight: 700
+        font.features: ({ "tnum": 1 })
+        tracking: -0.01
+        color: Scheme.fgSurface
         anchors.verticalCenter: parent.verticalCenter
     }
     Ink {
-        mono: true
-        text: "·  " + Qt.formatDate(clock.date, "ddd d MMM").toLowerCase()
-        size: Theme.barLabel
-        color: Scheme.outline
+        text: Qt.formatDate(clock.date, "ddd d MMM")
+        size: Theme.barText
+        color: root.hot ? Scheme.fgSurface : Scheme.fgSurfaceVariant
         anchors.verticalCenter: parent.verticalCenter
     }
 }

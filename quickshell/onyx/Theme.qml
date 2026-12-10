@@ -9,6 +9,7 @@ Singleton {
 
     // Type
     readonly property string ui: "Inter"
+    readonly property string display: "Inter Display"
     readonly property string mono: "JetBrainsMono Nerd Font"
     readonly property string icons: "Material Symbols Rounded"
 
@@ -21,28 +22,32 @@ Singleton {
     readonly property int s6: 24
 
     // Radius
-    readonly property int rChip: 3
-    readonly property int rItem: 5
-    readonly property int rPanel: 8
-    readonly property int rWindow: 10
+    readonly property int rChip: 8
+    readonly property int rItem: 12
+    readonly property int rPanel: 22
+    readonly property int rWindow: 22
     readonly property int rFrame: 12
     readonly property int rScreen: 16   // rounded screen corners (corners/Corners.qml)
 
-    // Bar geometry (§6.2)
-    // one step up from the spec's 32/24/15 so the bar reads easily; popouts keep their sizes
-    readonly property int barHeight: 36
-    readonly property int barPadding: 10
-    readonly property int itemHeight: 28
-    readonly property int itemPadding: 8
+    // Deck geometry: three capsules on the bottom edge. deckZone is the strip reserved for them
+    // (2 px above + 42 px capsule + 10 px to the screen edge); popouts open upward from it.
+    readonly property int deckHeight: 42
+    readonly property int deckMargin: 10
+    readonly property int deckZone: 54
+    readonly property int deckPad: 6
+    readonly property int barHeight: deckZone
+    readonly property int barPadding: deckMargin
+    readonly property int itemHeight: 30
+    readonly property int itemPadding: 9
     readonly property int itemGap: 2
-    readonly property int iconSize: 17
-    readonly property real barText: 12.5
-    readonly property real barLabel: 12
-    readonly property int popoutGap: 9
+    readonly property int iconSize: 16
+    readonly property real barText: 12
+    readonly property real barLabel: 11
+    readonly property int popoutGap: 10
     readonly property int popoutMinWidth: 240
-    readonly property int popoutPadding: 14
-    readonly property int popoutSpace: 520
-    readonly property int hideOffset: barHeight + 6
+    readonly property int popoutPadding: 16
+    readonly property int popoutSpace: 540
+    readonly property int hideOffset: deckZone + 6
 
     // Curves: standard (.2,0,0,1), decel (0,0,0,1), accel (.3,0,1,1). No springs.
     readonly property var standard: [0.2, 0, 0, 1, 1, 1]
@@ -64,4 +69,6 @@ Singleton {
     readonly property int dot: d(200)
     readonly property int shake: d(300)
     readonly property int hoverGrace: 300
+    // lock: from a correct password to the session lock being released (the surface dissolves)
+    readonly property int unlock: d(280)
 }

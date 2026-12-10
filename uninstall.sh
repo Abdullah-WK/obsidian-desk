@@ -21,6 +21,8 @@ for f in shell.json cli.json hypr-vars.lua hypr-user.lua hypr-obsidian.lua templ
 done
 for v in gtk-3.0 gtk-4.0; do restore "$CFG/$v/gtk.css"; restore "$CFG/$v/thunar.css"; done
 python3 "$HERE/caelestia/override/patch-notifs.py" --undo
+# terminal: Tokyo Night out, the previous foot.ini back (cli.json above re-enables scheme colours in terminals)
+if [ -f "$CFG/foot/foot.ini.bak-tokyonight" ]; then cp "$CFG/foot/foot.ini.bak-tokyonight" "$CFG/foot/foot.ini"; ok "restored foot.ini (pre Tokyo Night)"; fi
 rm -rf "$CFG/quickshell/onyx"; ok "removed $CFG/quickshell/onyx"
 rm -rf "$ONYX_CFG"; ok "removed $ONYX_CFG"
 if [ -e "$BK/scheme-before.json" ]; then

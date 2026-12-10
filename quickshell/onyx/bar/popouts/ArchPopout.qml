@@ -9,7 +9,7 @@ Column {
 
     required property var host
 
-    width: 196
+    width: 230
     spacing: 10
 
     function run(cmd: var): void {

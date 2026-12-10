@@ -11,21 +11,29 @@ if f then f:close() end
 return {
     cursorTheme                = "Bibata-Modern-Ice",
 
-    -- Opaque windows, no blur, no shadow (largest GPU saving)
+    -- Smoke deck: black glass. Blur is on for anything translucent (the terminal sets its own
+    -- background alpha in foot.ini; the shell's capsules and panels are translucent layers).
+    -- Other app windows stay fully opaque: window opacity would fade their text too.
     windowOpacity              = 1.0,
-    blurEnabled                = false,
-    shadowEnabled              = false,
+    blurEnabled                = true,
+    blurSize                   = 8,
+    blurPasses                 = 3,
+    blurPopups                 = false,
+    shadowEnabled              = true,
+    shadowRange                = 24,
+    shadowRenderPower          = 3,
+    shadowColour               = "rgba(00000099)",
 
-    -- Geometry: gaps 6 / 10, rounding 10, 1 px border
-    windowGapsIn               = 6,
+    -- Geometry: gaps 5 / 10, rounding 22, 2 px border
+    windowGapsIn               = 5,
     windowGapsOut              = 10,
     singleWindowGapsOut        = 10,
-    windowRounding             = 10,
+    windowRounding             = 22,
     windowRoundingPower        = 2,
-    windowBorderSize           = 1,
-    -- focused window reads as focused: primary at 60 %; unfocused stays a quiet container grey
-    activeWindowBorderColour   = "rgba(" .. scheme.primary .. "99)",
-    inactiveWindowBorderColour = "rgba(" .. scheme.surfaceContainerHigh .. "ff)",
+    windowBorderSize           = 2,
+    -- focused window: the iridescent sweep (same stops as the Arch glyph); unfocused: a faint hairline
+    activeWindowBorderColour   = { colors = { "rgba(8cd4e2ff)", "rgba(9b8ce2ff)", "rgba(e28cd4ff)", "rgba(e2c58cff)" }, angle = 20 },
+    inactiveWindowBorderColour = "rgba(ffffff1c)",
 
     -- Caelestia's own lock keeps a key, but moves off Super+L once the companion lock owns it
     kbLock                     = lockVerified and "SUPER + CTRL + L" or "SUPER + L",

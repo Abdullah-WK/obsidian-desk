@@ -91,7 +91,8 @@ Scope {
 
             Rectangle {
                 anchors.fill: parent
-                color: Scheme.alpha(Scheme.background, 0.6)
+                // dark veil; the desktop shows blurred behind it (onyx-wallpaper layer rule)
+                color: Qt.rgba(0.02, 0.02, 0.05, 0.56)
 
                 TapHandler {
                     onTapped: root.hide()
@@ -245,7 +246,7 @@ Scope {
 
                             Rectangle {
                                 anchors.fill: parent
-                                color: Scheme.surfaceContainerLow
+                                color: Scheme.glassStrong
                                 transform: Shear {
                                     xFactor: strip.shear
                                 }
@@ -315,24 +316,32 @@ Scope {
                         }
                     }
 
-                    Row {
+                    // caption capsule: name · position · hint
+                    Glass {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: list.bottom
                         anchors.topMargin: Theme.s5
-                        spacing: Theme.s3
+                        width: caption.implicitWidth + 40
+                        height: 40
 
-                        Ink {
-                            mono: true
-                            text: root.files.length > 0 ? root.baseName(root.files[strip.selectedIndex] ?? "") : "no wallpapers in " + root.dir
-                            size: 12
-                            color: Scheme.fgSurface
-                        }
-                        Ink {
-                            mono: true
-                            visible: root.files.length > 0
-                            text: `${strip.selectedIndex + 1} / ${root.files.length}` + (root.files[strip.selectedIndex] === root.current ? " · current" : "")
-                            size: 12
-                            color: Scheme.outline
+                        Row {
+                            id: caption
+                            anchors.centerIn: parent
+                            spacing: Theme.s4
+
+                            Ink {
+                                text: root.files.length > 0 ? root.baseName(root.files[strip.selectedIndex] ?? "") : "No wallpapers in " + root.dir
+                                size: 13
+                                font.weight: 500
+                                color: Scheme.fgSurface
+                            }
+                            Ink {
+                                mono: true
+                                visible: root.files.length > 0
+                                text: `${strip.selectedIndex + 1} of ${root.files.length}` + (root.files[strip.selectedIndex] === root.current ? "  ·  current" : "  ·  enter to set")
+                                size: 12.5
+                                color: Scheme.fgSurfaceVariant
+                            }
                         }
                     }
                 }

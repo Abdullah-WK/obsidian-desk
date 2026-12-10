@@ -15,7 +15,7 @@ Column {
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
     readonly property real volume: sink?.audio?.volume ?? 0
 
-    width: 206
+    width: 240
     spacing: 10
 
     PwObjectTracker {

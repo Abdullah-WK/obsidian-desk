@@ -13,7 +13,7 @@ Column {
 
     required property var host
 
-    width: 216
+    width: 256
     spacing: 10
 
     PopoutHeader {
@@ -33,7 +33,7 @@ Column {
         property bool done: false
 
         width: (root.width - 18) / 4
-        height: 52
+        height: 60
 
         function fire(): void {
             done = true;
@@ -108,14 +108,14 @@ Column {
 
             Icon {
                 text: tile.icon
-                size: 17
+                size: 20
                 color: tile.done ? Scheme.fgPrimary : tile.progress > 0 ? Scheme.error : Scheme.fgSurface
                 anchors.horizontalCenter: parent.horizontalCenter
             }
             Ink {
                 mono: true
                 text: tile.label + (tile.hold && tile.progress > 0 && !tile.done ? " · hold" : "")
-                size: 9.5
+                size: 11.5
                 color: tile.done ? Scheme.fgPrimary : tile.progress > 0 ? Scheme.error : Scheme.fgSurfaceVariant
                 anchors.horizontalCenter: parent.horizontalCenter
             }

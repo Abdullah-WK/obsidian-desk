@@ -13,7 +13,7 @@ Column {
     required property var host
     required property SystemTrayItem item
 
-    width: 220
+    width: 240
     spacing: 10
 
     QsMenuOpener {

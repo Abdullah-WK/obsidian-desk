@@ -13,7 +13,7 @@ Column {
 
     property string asking: ""   // ssid waiting for a password
 
-    width: 216
+    width: 250
     spacing: 10
 
     Component.onCompleted: {
@@ -106,7 +106,7 @@ Column {
                             visible: !pw.text
                             mono: true
                             text: "password · enter"
-                            size: 11
+                            size: 12
                             color: Scheme.outline
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -129,7 +129,7 @@ Column {
         width: parent.width
         mono: true
         text: Nmcli.lastError
-        size: 10.5
+        size: 12
         color: Scheme.error
         wrapMode: Text.Wrap
         elide: Text.ElideNone

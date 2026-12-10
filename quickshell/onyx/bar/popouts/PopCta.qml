@@ -1,4 +1,4 @@
-// Footer line: hairline + mono 10.5 outline text. Optionally clickable.
+// Footer line of a popout. Clickable: a full-width pill button. Otherwise: one quiet line of text.
 import QtQuick
 import qs
 import qs.components
@@ -12,19 +12,29 @@ Item {
     signal clicked
 
     width: parent.width
-    implicitHeight: 22
+    implicitHeight: clickable ? 32 : 18
 
-    Hairline {
-        width: parent.width
-        anchors.top: parent.top
+    Rectangle {
+        visible: root.clickable
+        anchors.fill: parent
+        radius: height / 2
+        color: hh.hovered ? Scheme.chipHi : Scheme.chip
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.popout
+            }
+        }
     }
     Ink {
-        mono: true
-        text: root.text
-        size: 10.5
-        color: root.clickable && hh.hovered ? Scheme.fgSurfaceVariant : Scheme.outline
-        anchors.bottom: parent.bottom
-        width: parent.width
+        text: root.text.charAt(0).toUpperCase() + root.text.slice(1)
+        size: 12
+        font.weight: root.clickable ? 500 : 400
+        color: root.clickable ? Scheme.fgSurface : Scheme.fgSurfaceVariant
+        horizontalAlignment: root.clickable ? Text.AlignHCenter : Text.AlignLeft
+        anchors.verticalCenter: parent.verticalCenter
+        x: root.clickable ? 12 : 0
+        width: parent.width - (root.clickable ? 24 : 0)
     }
     HoverHandler {
         id: hh

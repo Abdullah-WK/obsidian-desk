@@ -9,7 +9,7 @@ Column {
 
     required property var host
 
-    width: 206
+    width: 236
     spacing: 10
 
     Component.onCompleted: Brightness.refresh()
