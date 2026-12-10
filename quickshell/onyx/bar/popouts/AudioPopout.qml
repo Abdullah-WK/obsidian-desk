@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell.Services.Pipewire
 import qs
 import qs.components
+import qs.services
 
 Column {
     id: root
@@ -13,7 +14,7 @@ Column {
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNode source: Pipewire.defaultAudioSource
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
-    readonly property real volume: sink?.audio?.volume ?? 0
+    readonly property real volume: Audio.volume
 
     width: 240
     spacing: 10
@@ -23,10 +24,7 @@ Column {
     }
 
     function setVolume(v: real): void {
-        if (!sink?.audio)
-            return;
-        sink.audio.muted = false;
-        sink.audio.volume = Math.max(0, Math.min(1, v));
+        Audio.setVolume(v);
     }
 
     function sinkName(n: PwNode): string {
@@ -46,10 +44,10 @@ Column {
 
     PopoutHeader {
         label: "audio"
-        value: root.sink?.audio?.muted ? "muted" : Math.round(root.volume * 100) + "%"
-        showSwitch: root.sink?.audio !== undefined && root.sink?.audio !== null
-        checked: !(root.sink?.audio?.muted ?? true)
-        onToggled: if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+        value: Audio.muted ? "muted" : Math.round(Audio.volume * 100) + "%"
+        showSwitch: Audio.available
+        checked: !Audio.muted
+        onToggled: Audio.toggleMute()
     }
 
     Slider {

@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 // On-screen indicator for volume and brightness changes (keys, scroll, anything): a small
-// click-through pill centred just under the bar — icon, 120 px meter, value — that fades
+// click-through glass pill centred just above the deck — icon, 120 px meter, value — that fades
 // after Config.osdHideMs. Suppressed while a bar popout is open (its slider already shows
 // the value) and for the first moments after start (initial values are not changes).
 import QtQuick
@@ -18,9 +18,9 @@ Scope {
     property bool shown: false
     property bool armed: false
 
-    readonly property PwNode sink: Pipewire.defaultAudioSink
-    readonly property real volume: sink?.audio?.volume ?? 0
-    readonly property bool muted: sink?.audio?.muted ?? false
+    readonly property PwNode sink: Audio.sink
+    readonly property real volume: Audio.volume
+    readonly property bool muted: Audio.muted
     readonly property real value: kind === "volume" ? (muted ? 0 : volume) : Brightness.level
     readonly property string icon: kind === "volume"
         ? (muted ? "volume_off" : volume < 0.01 ? "volume_mute" : volume < 0.5 ? "volume_down" : "volume_up")
@@ -74,8 +74,8 @@ Scope {
 
             screen: modelData
             visible: card.opacity > 0
-            anchors.top: true
-            margins.top: 14
+            anchors.bottom: true
+            margins.bottom: Theme.deckZone + 12
             implicitWidth: card.width + 2
             implicitHeight: card.height + 2
             exclusionMode: ExclusionMode.Ignore
@@ -140,7 +140,7 @@ Scope {
 
                         TextMetrics {
                             id: valueMetrics
-                            font.family: Theme.mono
+                            font.family: Theme.ui
                             font.pointSize: Math.max(1, Theme.barLabel * 0.75)
                             text: "muted"
                         }

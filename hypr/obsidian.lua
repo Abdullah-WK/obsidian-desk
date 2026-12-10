@@ -111,3 +111,10 @@ local glass_apps = "thunar|Thunar|org.pulseaudio.pavucontrol|pavucontrol|blueman
     .. "org.gnome.Calculator|galculator|nm-connection-editor"
 hl.window_rule({ match = { class = "^(" .. glass_apps .. ")$" }, opacity = "0.88 override 0.84 override" })
 
+-- Volume keys → onyx. With EasyEffects the default sink is its virtual sink, whose volume and
+-- mute have no audible effect; onyx acts on the hardware sink EasyEffects plays into instead.
+-- (The dots' own binds for these keys still run and move the virtual sink; that is inaudible.)
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("qs -c onyx ipc call audio up"),   { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("qs -c onyx ipc call audio down"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("qs -c onyx ipc call audio mute"), { locked = true })
+

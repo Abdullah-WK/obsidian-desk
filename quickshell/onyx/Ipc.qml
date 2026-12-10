@@ -8,6 +8,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.lock
+import qs.services
 import qs.wallpaper
 import qs.session
 import qs.launcher
@@ -77,6 +78,24 @@ Scope {
         }
         function toggle(): void {
             root.session?.toggle();
+        }
+    }
+
+    // volume keys: act on the sink that really sets the loudness (see services/Audio.qml)
+    IpcHandler {
+        target: "audio"
+
+        function up(): void {
+            Audio.step(0.05);
+        }
+        function down(): void {
+            Audio.step(-0.05);
+        }
+        function mute(): void {
+            Audio.toggleMute();
+        }
+        function volume(): string {
+            return Math.round(Audio.volume * 100) + (Audio.muted ? " muted" : "") + " " + (Audio.sink?.name ?? "none");
         }
     }
 

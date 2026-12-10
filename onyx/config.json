@@ -36,5 +36,8 @@
     "shear": -0.25,
     "keepOpen": false
   },
-  "glass": true
+  "glass": true,
+  "osd": {
+    "enabled": true
+  }
 }
